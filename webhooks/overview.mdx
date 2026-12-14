@@ -3,14 +3,24 @@ title: "Overview"
 slug: "webhooks-overview"
 ---
 
-Receive real-time notifications for card activity, virtual account funding, and payment transfers by configuring webhooks in your [dashboard](https://business.platnova.com). Events are sent as **POST** requests to the URL you configure.
+Receive real-time notifications for card activity, virtual account funding, and payment transfers by configuring webhooks in your dashboard. Events are sent as **POST** requests to the URL you configure.
+
+## Where to manage webhooks
+
+| Environment | Dashboard | Webhooks page |
+|-------------|-----------|---------------|
+| **Sandbox** | [sandbox.business.platnova.com](https://sandbox.business.platnova.com) | **Developers → Webhooks** in the sidebar, or **Settings → Developers → Manage Webhooks** |
+| **Live** | [business.platnova.com](https://business.platnova.com) | **Settings → Developers → Manage Webhooks** |
+
+Both environments send webhooks, signed the same way and with the same payloads. Their endpoints and secrets are separate: an endpoint registered in the sandbox receives only sandbox events, so register your live endpoint again when you [go live](/environments#moving-to-live).
 
 ## How Webhooks Work
 
-1. **Configure your endpoint**: in the dashboard, set the URL that will receive webhook events (it must be `https` and publicly reachable; see [Endpoint URLs](/webhooks/delivery#endpoint-urls)) and choose the events you want. You can supply a secret, or leave it blank and we generate one. Either way, the secret is shown **once**, when the endpoint is created. Store it then.
-2. **Receive events**: we send a POST request to your URL for each subscribed event. Answer with any **2xx** status within 25 seconds to acknowledge it.
-3. **Verify every call**: check the `X-Platnova-Signature` header against the raw body with your secret. See [Verifying webhooks](/webhooks/signatures).
-4. **Retries and recovery**: each event gets 3 attempts (the first plus 2 retries). An endpoint that keeps failing is paused, and you are emailed. It resumes by itself once it answers again, and nothing recorded in the meantime is lost. See [Delivery, retries and pausing](/webhooks/delivery).
+1. **Configure your endpoint**: on the webhooks page, add the URL that will receive webhook events (it must be `https` and publicly reachable; see [Endpoint URLs](/webhooks/delivery#endpoint-urls)) and choose the events you want. When you save, we send a signed `webhook.test` request to the URL; the endpoint is not created if the URL can't be reached or answers `404`, `405`, `410` or a `5xx` status, so deploy your receiver first.
+2. **Store your secret**: we generate the endpoint's secret and show it **once**, when the endpoint is created. Store it then. You cannot choose your own (see [Your secret is shown once](/webhooks/signatures#your-secret-is-shown-once)).
+3. **Receive events**: we send a POST request to your URL for each subscribed event. Answer with any **2xx** status within 25 seconds to acknowledge it.
+4. **Verify every call**: check the `X-Platnova-Signature` header against the raw body with your secret. See [Verifying webhooks](/webhooks/signatures).
+5. **Retries and pausing**: an event that fails is retried: 3 attempts in all when your endpoint answers with a non-2xx status, 4 when it can't be reached. An endpoint that keeps failing is paused, and you are emailed. A paused endpoint stays paused until you resume it, and events recorded while it was paused are resent only when you retry them. See [Delivery, retries and pausing](/webhooks/delivery).
 
 <Warning>
 We judge a delivery by your HTTP status alone. Any 2xx means delivered, and that event is never sent again. If your signature check fails, answer with a non-2xx status such as `401`, not `200` with an error in the body.
@@ -996,7 +1006,7 @@ Sent when a [betting top-up](/bills/betting) is delivered, refused (the amount a
 - **Verify the signature**: check `X-Platnova-Signature` over the raw body, in constant time, before processing. See [Verifying webhooks](/webhooks/signatures). Endpoints created before 24 September 2026 that are not signed should check `X-Webhook-Secret` until they are.
 - **Respond quickly**: return 2xx as soon as you have verified and stored the payload, and process it asynchronously.
 - **Handle duplicates**: an event can arrive more than once. Deduplicate checkout events on `data.checkout_id` + `event`, and other events on the event name plus `data.reference` or `data.transaction_ref`. See [Order and duplicates](/webhooks/delivery#order-and-duplicates).
-- **Test your receiver**: create a real checkout in the sandbox and pay it. (A **Send test event** button is [coming soon](/webhooks/signatures#sending-a-test-event).)
+- **Test your receiver in the sandbox**: register a sandbox endpoint (see [Where to manage webhooks](#where-to-manage-webhooks)), then make the events happen there: create a real checkout and pay it, or send a payout. (A **Send test event** button is [coming soon](/webhooks/signatures#sending-a-test-event).)
 - **Log for debugging**: log incoming webhook requests and your responses, so you can troubleshoot delivery and retry issues.
 
-Webhook endpoints are created and managed in the [dashboard](https://business.platnova.com); there is no API-key endpoint for managing them.
+Webhook endpoints are created and managed in the dashboard (see [Where to manage webhooks](#where-to-manage-webhooks)); there is no API-key endpoint for managing them.

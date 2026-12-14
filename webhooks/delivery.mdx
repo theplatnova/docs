@@ -19,7 +19,7 @@ An event is **delivered** when your endpoint answers our `POST` with any **2xx**
 | answers with a non-2xx status | **3** (the first, plus 2 retries) |
 | can't be reached (timeout, refused connection, DNS or TLS error) | **4** (the first, plus 3 retries) |
 
-Retries are spaced out over a few minutes. If every attempt fails, the event is marked `failed`. Resend it from the dashboard (**Settings → Webhooks → the endpoint → events**): **Retry** on one event, or **Retry failed** for every failed event on the endpoint.
+Retries are spaced out over a few minutes. If every attempt fails, the event is marked `failed`. Resend it from the dashboard's webhooks page (**Settings → Developers → Manage Webhooks**, then the endpoint's menu → **Webhook History**): **Retry** on one event, or **Retry failed** for every failed event on the endpoint. See [Where to manage webhooks](/webhooks/overview#where-to-manage-webhooks) for the sandbox.
 
 ## Paused endpoints
 
@@ -27,7 +27,7 @@ Each event that exhausts its attempts counts as one failure against the endpoint
 
 - Your business's developers are emailed. Before that, while an endpoint keeps failing, they get at most one warning email a day.
 - While paused, new events are **recorded but not sent**. They appear in the endpoint's event history.
-- **A paused endpoint stays paused until you resume it.** Fix your receiver, then set the endpoint back to active in the dashboard, or with `PATCH /v1/webhooks/{id}` setting its status to `active` from a signed-in dashboard session.
+- **A paused endpoint stays paused until you resume it.** Fix your receiver, then choose **Enable** in the endpoint's menu on the webhooks page, or with `PATCH /v1/webhooks/{id}` setting its status to `active` from a signed-in dashboard session.
 - Events recorded while the endpoint was paused are **not** sent automatically when you resume. Resend them from the event history with **Retry**.
 
 <Note>

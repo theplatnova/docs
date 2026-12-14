@@ -140,7 +140,7 @@ The secret is shown **once**: when the endpoint is created, and when you regener
 
 ## Regenerating the secret
 
-If you lose the secret, or it may have leaked, regenerate it from the dashboard: **Settings → Webhooks → the endpoint's menu → Regenerate secret**. The dashboard calls `POST /v1/webhooks/{id}/rotate-secret`, which needs a signed-in session with permission to update webhooks. It cannot be called with an API key. It takes no body.
+If you lose the secret, or it may have leaked, regenerate it from the dashboard: **Settings → Developers → Manage Webhooks → the endpoint's menu → Regenerate secret** (in the sandbox, also **Developers → Webhooks** in the sidebar). The dashboard calls `POST /v1/webhooks/{id}/rotate-secret`, which needs a signed-in session with permission to update webhooks. It cannot be called with an API key. It takes no body.
 
 **The old secret stops working at once.** There is no overlap: a secret you are replacing because it leaked should not keep working. The response carries the new secret, shown once:
 
