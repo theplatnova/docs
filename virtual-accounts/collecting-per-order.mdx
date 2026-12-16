@@ -22,7 +22,7 @@ You use your own ids throughout. You never need to store ours.
 | Endpoint | [`POST /v1/virtual-accounts/create`](/api-reference/virtual-accounts/create) | [`POST /v1/virtual-accounts/dynamic`](/api-reference/virtual-accounts/dynamic) |
 | Lives | Until you stop using it | For `lifespan_minutes` (up to 24 hours) |
 | Best for | The customer's standing account (one per bank) | One payment per order |
-| Amount | None set; any transfer is credited | Set per order; sent back as `expected_amount` |
+| Amount | None set; any transfer is credited | Set per order; sent back as `expected_amount`. At Nombank, only that amount is accepted |
 | Webhook `reference` | The account's reference | The order's reference |
 
 ## Steps
@@ -74,7 +74,7 @@ On `account.funded`, look up the order by `data.reference`. Compare `paid_amount
 (Abridged; see [account.funded](/webhooks/overview#account-funded) for every field.)
 </Step>
 <Step title="Verify when in doubt">
-[`POST /v1/payments/verify`](/payments/verification#customer-payments-into-virtual-accounts) with the order reference returns the payment, or `order_unpaid` if nothing has been paid into that order's account yet.
+[`POST /v1/payments/verify`](/payments/verification#response-customer-payments-into-virtual-accounts) with the order reference returns the payment, or `order_unpaid` if nothing has been paid into that order's account yet.
 </Step>
 </Steps>
 
@@ -84,8 +84,8 @@ A customer's persistent accounts are one per bank. Asking for another at a bank 
 
 ## Things to know
 
-- **Different amounts are credited.** A transfer that doesn't match the order is still credited (less our fee). Decide in your system what an underpayment or overpayment means for the order.
-- **Several transfers into one account** are each credited, each with its own webhook.
-- **Late payments are credited.** A payment into a dynamic account after `expires_at` is credited and marked `"late": true` on the webhook.
+- **At Nombank (the default), the payer must send the exact amount, in time.** The payer's bank refuses a transfer of any other amount, and any transfer after `expires_at`. Show the payer the amount and the deadline.
+- **At Paga, different amounts and late payments are credited.** A transfer that doesn't match the order is credited (less our fee), and one after `expires_at` is credited and marked `"late": true` on the webhook. Decide in your system what an underpayment or overpayment means for the order.
+- **Each credited transfer has its own webhook**, even when several are paid into one account.
 - **An account without a reference identifies the customer, not the order.** Payments into it carry `customer_reference` but no `reference`.
 - **References are yours, and private to your business.** Another business using the same reference never sees your accounts or payments.

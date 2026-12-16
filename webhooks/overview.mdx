@@ -526,7 +526,7 @@ Sent when money is credited from a payment into a virtual account.
     "reference": "ORDER-7781",
     "customer_reference": "CUST-10293",
     "expected_amount": 15000,
-    "description": "Deposit to virtual account",
+    "description": "ORDER-7781",
     "metadata": {
       "account_name": "ADA OBI",
       "account_number": "0011223344",
@@ -546,13 +546,14 @@ Sent when money is credited from a payment into a virtual account.
 | `virtual_account_bank_name`, `virtual_account_bank_code` | The bank of that account, when known |
 | `amount` | What was credited: `paid_amount` less `fee` |
 | `paid_amount` | What the payer sent |
-| `fee` | Our fee on this payment |
+| `fee` | What was taken from this payment: your deposit fee, as set for your business, plus VAT where it applies |
 | `transaction_ref` | Platnova's reference for the credit. Unique: use it to apply each payment once |
 | `account_reference` | A dynamic account's own reference (the `reference` in the dynamic-account response) |
 | `reference` | **Your** reference: the one you opened a persistent account with, or your order reference on a dynamic account. Omitted when the account has none |
 | `customer_reference` | Your own id for the customer, when set |
-| `expected_amount` | Dynamic accounts opened for an order: the amount you asked for. Compare it with `paid_amount`; a different amount is still credited |
-| `late` | `true` when the payment reached a dynamic account after its `expires_at`. It is credited all the same. Omitted otherwise |
+| `expected_amount` | Dynamic accounts opened for an order: the amount you asked for. Compare it with `paid_amount`: a Nombank account accepts only this amount, but a Paga account credits any amount |
+| `late` | `true` when the payment reached a Paga dynamic account after its `expires_at`. It is credited all the same. A Nombank account refuses late transfers. Omitted otherwise |
+| `description` | The narration the payer entered at their bank; may be empty |
 | `metadata` | The payer's details where the bank provides them: `account_name`, `account_number`, `bank_name`, `session_id`, `narration` |
 
 Fields without a value are omitted. To tie a payment to an order, see [Collecting payments per order](/virtual-accounts/collecting-per-order).
@@ -662,8 +663,8 @@ Sent when a customer account you opened is given a replacement at another bank, 
       "virtual_account_id": "va_new_uid",
       "account_number": "3012345678",
       "account_name": "Ada Obi (EBL)",
-      "bank_name": "Paga",
-      "bank_code": "100002"
+      "bank_name": "Nombank MFB",
+      "bank_code": "090645"
     },
     "reason": "bank_retired",
     "cutover_at": "2026-11-24T23:00:00Z"

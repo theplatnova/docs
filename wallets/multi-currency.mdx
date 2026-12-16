@@ -40,33 +40,53 @@ curl -X GET https://api.platnova.com/v1/wallets \
   "status": true,
   "data": [
     {
-      "id": "wallet_123",
-      "currency": "USD",
-      "balance": "10000.00",
+      "id": "43a2b75e-5c59-429e-872a-2a54c7b17e37",
+      "type": "ngn",
+      "amount": "150000.00",
+      "symbol": "₦",
+      "description": "Nigerian Naira",
+      "country": { "code": "NG", "dial_code": "+234" },
       "status": "active",
-      "created_at": "2025-01-01T00:00:00Z"
+      "label": "",
+      "is_default": true,
+      "nova_tag_settlement": true
     },
     {
-      "id": "wallet_456",
-      "currency": "NGN",
-      "balance": "5000000.00",
+      "id": "5c5e173f-7754-41af-a2ee-b4be7d709e0c",
+      "type": "usd",
+      "amount": "2500.50",
+      "symbol": "$",
+      "description": "US Dollar",
+      "country": { "code": "US", "dial_code": "+1" },
       "status": "active",
-      "created_at": "2025-01-01T00:00:00Z"
+      "label": "",
+      "is_default": true,
+      "nova_tag_settlement": false
     }
-  ]
+  ],
+  "error": [],
+  "message": "operation was successful"
 }
 ```
+
+| Field | Meaning |
+|---|---|
+| `id` | The wallet's id, a plain UUID. [Send Payment](/api-reference/payments/send) takes it as `from_wallet_id` |
+| `type` | The currency, lowercase |
+| `amount` | The balance, as a decimal string |
+| `status` | `active` or `inactive` |
+| `label` | A name you gave the wallet; may be empty |
+| `is_default` | Whether this is a default wallet. Settlements in a currency are paid into the default wallet for it |
+| `nova_tag_settlement` | Whether payments to your Nova Tag in this currency are credited to this wallet |
 
 ## Wallet Operations
 
 ### Funding Wallets
 
-Fund wallets through various methods:
+Money reaches a wallet in these ways:
 
-- Bank transfers
-- Card deposits
-- Payment receipts
-- Other payment methods
+- **Payments into your business's own virtual accounts** are credited to the wallet in that currency straight away, net of the fee.
+- **Payments into accounts you opened for your customers** are collected in a pending settlement first, and paid into your wallet at your next settlement (daily unless you change it). See [Where the money goes](/virtual-accounts/receiving-payments#where-the-money-goes) and [List Settlements](/api-reference/settlements/list).
 
 ### Using Wallets
 

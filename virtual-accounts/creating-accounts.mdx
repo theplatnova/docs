@@ -43,6 +43,10 @@ NGN accounts open at **Nombank MFB** (`bank_code` `090645`). Leave `bank` out: N
 
 Always show your customer the `bank_name`, `account_number` and `account_name` from the response.
 
+<Note>
+**In the sandbox** the BVN is not checked and no bank is called: the account gets a made-up 10-digit number, so any `id_number` works. [Dynamic accounts](/virtual-accounts/dynamic-accounts) are the exception: Nombank opens them only against an 11-digit BVN or NIN, in the sandbox too, so a customer with neither on file and no `id_number` answers `422` `identity_required`.
+</Note>
+
 PalmPay (`100033`) no longer issues new accounts, and Paga only for customers at Nombank's limit. Accounts already opened there keep receiving payments; each is being given a Nombank replacement (see [Replaced accounts](/virtual-accounts/replaced-accounts)).
 
 ```bash
@@ -187,7 +191,7 @@ curl -X POST https://api.platnova.com/v1/virtual-accounts/create \
 - The same reference with a different customer or currency answers `400` `duplicate_reference`.
 - While the first request for a reference is still opening the account, a repeat answers `409` `reference_in_progress`. Retry shortly.
 - Some banks can open only one account per customer. If the customer already has an account at such a bank, the answer is `409` `account_limit_reached`, and `data.accounts` lists the customer's existing accounts there (`id`, `account_number`, `account_name`, `bank_name`, `bank_code`, and `reference` when set). Nothing is opened. Use an existing account, or choose another bank with `codes`.
-- Look an account up by your reference with [`GET /v1/virtual-accounts/by-reference/{reference}`](/api-reference/virtual-accounts/by-reference).
+- Look an account up by your reference with [`GET /v1/virtual-accounts/by-reference/{reference}`](/api-reference/virtual-accounts/by-reference). A reference that was answered with `"existing": true` was not kept, so looking it up answers `404`; look the account up by the `reference` it was opened under, if it has one (on the entry in `accounts`).
 
 Without `reference` the rule is the same: a second request for the same bank answers the account the customer already has there, with `"existing": true`. If the same person holds an account at that bank under another of your customer ids, the answer is `409` `customer_has_account_at_bank`.
 
@@ -214,18 +218,9 @@ Each virtual account includes complete bank account information:
 
 - **SWIFT Code** - For international wire transfers
 
-## Account Types
-
-Virtual accounts support different account types depending on the currency:
-
-- **Current Account** - Standard checking account
-- **Savings Account** - Interest-bearing account
-
-The account type is determined automatically based on currency and provider capabilities.
-
 ## Multiple Accounts
 
-Customers can have multiple virtual accounts in different currencies, one per provider in the same currency (see [Choosing a provider](#choosing-a-provider)), and several in one currency when each has its own `reference` (see [One account per loan or order](#one-account-per-loan-or-order)). Each account operates independently with its own account number and routing information.
+Customers can have virtual accounts in different currencies, and one per provider in the same currency (see [Choosing a provider](#choosing-a-provider)). A `reference` doesn't add another: a customer holds one open account per bank, whatever the reference (see [One account per loan or order](#one-account-per-loan-or-order)). For one account per order, use [dynamic accounts](/virtual-accounts/dynamic-accounts). Each account has its own account number and routing information.
 
 ## Listing Accounts
 
