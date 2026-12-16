@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "API",
+    "title": "Platnova Business API",
     "version": "1.0.0",
-    "description": "Platnova's Business API: collect payments with hosted checkout, issue virtual accounts and cards, send payouts, and receive webhooks.\n\n# Authentication\n\nSend your API key in the `X-API-Key` header on every request. Do not send it as `Authorization: Bearer`, and do not send a dashboard session token alongside it. The `api_key` query parameter is deprecated.\n\n# Base URLs\n\n- Live: https://api.platnova.com\n- Sandbox: https://sandbox.api.platnova.co\n\n# Errors\n\nMost responses are `{status: boolean, data, error: [], message}`; branch on the HTTP status and `data.code`. Validation failures are HTTP 422 `{status: \"error\", message: \"Validation failed\", errors: {field: [messages]}}`. A missing or invalid key is 401 `un-authorized access`. See https://docs.platnova.com/errors."
+    "description": "Platnova's Business API: collect payments with hosted checkout, issue virtual accounts and cards, send payouts, and receive webhooks.\n\n# Authentication\n\nSend your API key in the `X-API-Key` header on every request. Do not send it as `Authorization: Bearer`, and do not send a dashboard session token alongside it. The `api_key` query parameter is deprecated.\n\n# Base URLs\n\n- Live: https://api.platnova.com\n- Sandbox: https://sandbox.api.platnova.co\n\n# Errors\n\nMost responses are `{status: boolean, data, error: [], message}`; branch on the HTTP status and `data.code`. Validation failures are HTTP 422 `{status: \"error\", message: \"Validation failed\", errors: {field: [messages]}}`. A missing or invalid key is 401 `un-authorized access`; a key sent to the other environment is 401 with `data.code` `sandbox_key_on_live` or `live_key_on_sandbox`. See https://docs.platnova.com/errors.\n\n# Retries\n\nSend an `Idempotency-Key` on money requests and retry with the same key and body. A replayed answer carries `Idempotent-Replayed: true`. If the first request ended without an answer (a 5xx, or none within 10 minutes), a retry gets 409 `request_outcome_unknown` and never runs: look the request up with `GET /v1/payments/by-key/{key}` before sending it again under a new key."
   },
   "servers": [
     {
@@ -12,7 +12,7 @@
     },
     {
       "url": "https://sandbox.api.platnova.co",
-      "description": "Development server"
+      "description": "Sandbox server (test money)"
     }
   ],
   "security": [
@@ -9974,12 +9974,12 @@
         "type": "apiKey",
         "in": "header",
         "name": "X-API-Key",
-        "description": "API key for authentication."
+        "description": "Your API key: `pk_live_` keys on https://api.platnova.com, `pk_test_` keys on https://sandbox.api.platnova.co."
       }
     },
     "responses": {
       "Unauthorized": {
-        "description": "Missing or invalid API key (`un-authorized access`).",
+        "description": "Missing, unknown, deleted or expired API key, or a call from an address the key's IP allowlist doesn't include (`un-authorized access`, no `data.code`). A key sent to the other environment gets `data.code` `sandbox_key_on_live` or `live_key_on_sandbox`.",
         "content": {
           "application/json": {
             "schema": {
@@ -9989,7 +9989,7 @@
         }
       },
       "NotActive": {
-        "description": "The business is not live: `data.code` = `entity_not_active`, `data.missing` lists what is left.",
+        "description": "The business is not live (`data.code` = `entity_not_active`, `data.missing` lists what is left), or its live API access is off for now (`api_access_revoked`, `api_access_paused` with `data.reason`, `agreement_resign_required`).",
         "content": {
           "application/json": {
             "schema": {
@@ -9999,7 +9999,12 @@
         }
       },
       "Conflict": {
-        "description": "A request with the same Idempotency-Key is still running (`request_in_progress`). Retry after Retry-After.",
+        "description": "Nothing new was started. `request_in_progress`: the first request with this Idempotency-Key, or another request from your business on a route that runs one at a time, is still running; retry the same request after Retry-After. `request_outcome_unknown` (no Retry-After): the first request with this key ended without an answer and may have gone through; it never runs again under this key, so look it up with `GET /v1/payments/by-key/{key}` before sending it again under a new key.",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/Retry-After"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -10045,6 +10050,21 @@
             }
           }
         }
+      },
+      "ServiceUnavailable": {
+        "description": "We couldn't run the request right now (`temporarily_unavailable`, `request_lock_unavailable`, `idempotency_unavailable`). Retry after Retry-After when sent; if `data.retryable` is `false`, look the request up before sending it again.",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/Retry-After"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
       }
     },
     "headers": {
@@ -10065,6 +10085,21 @@
         "schema": {
           "type": "integer"
         }
+      },
+      "Retry-After": {
+        "description": "Seconds to wait before sending the same request again",
+        "schema": {
+          "type": "integer"
+        }
+      },
+      "Idempotent-Replayed": {
+        "description": "`true` when this is the stored answer to an earlier request with the same Idempotency-Key; nothing ran again",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "true"
+          ]
+        }
       }
     },
     "parameters": {
@@ -10077,7 +10112,7 @@
           "maxLength": 255,
           "pattern": "^[A-Za-z0-9_.:-]+$"
         },
-        "description": "Makes a retry safe: the same key and body replays the first answer."
+        "description": "Makes a retry safe: the same key and body replays the first answer (with `Idempotent-Replayed: true`); while the first request runs, 409 `request_in_progress`; if it ended without an answer, 409 `request_outcome_unknown`. Keys never expire: use a new key for each new request."
       }
     }
   },

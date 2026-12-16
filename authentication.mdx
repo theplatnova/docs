@@ -7,7 +7,12 @@ Every server-to-server call to the Platnova Business API is authenticated with y
 
 ## Get your API key
 
-Create a key in your dashboard under [Settings → Developers](https://business.platnova.com/settings/developer). Keys work only once your business is live; until then calls that move money answer `403 entity_not_active` (see [Going live](/going-live)).
+Create a live key in your dashboard under **Settings → Developers → API keys** ([business.platnova.com/settings/api-keys](https://business.platnova.com/settings/api-keys)). You can create one once live API access is on for your business; until then key creation is refused with `403` `api_access_not_enabled` (see [Going live](/going-live)).
+
+When you create a key you can also:
+
+- **Limit it to IP addresses.** List up to 20 addresses or CIDR ranges. A call from any other address is refused with the same `401` `un-authorized access` as a wrong key, so check the allowlist first when a key that worked starts failing. You can change the list under **Settings → Developers → Whitelisted IPs**.
+- **Give it an expiry date.** After that date the key answers `401`. A key without one never expires.
 
 ## Send it in `X-API-Key`
 
@@ -34,15 +39,32 @@ That is the only supported way to send an API key.
 
 ## Failed authentication
 
-A missing, unknown or deleted key answers `401`:
+A missing, unknown, deleted or expired key, or a call from an address the key's IP allowlist doesn't include, answers `401` with no code:
 
 ```json
 { "status": false, "data": {}, "error": [], "message": "un-authorized access" }
 ```
 
+A key says which environment it belongs to: sandbox keys start with `pk_test_` and live keys with `pk_live_` (keys made before prefixes start with `api_key_` and keep working where they were made). A key sent to the other environment answers `401` with a `data.code`, and `message` names the host to use:
+
+| `data.code` | Meaning |
+|---|---|
+| `sandbox_key_on_live` | A `pk_test_` key was sent to `https://api.platnova.com` |
+| `live_key_on_sandbox` | A `pk_live_` key was sent to `https://sandbox.api.platnova.co` |
+
+A valid key of a business whose live API access is off for now answers `403` with a `data.code` and a `message` saying what to do. An owner or admin fixes it under **Settings → Developers**:
+
+| `data.code` | Meaning |
+|---|---|
+| `api_access_revoked` | Platnova switched off live API access for your business. |
+| `api_access_paused` | Live API access is paused; `data.reason` says why (for example `unpaid` when this month's API access fee wasn't paid). |
+| `agreement_resign_required` | An owner must sign a new version of the merchant agreement (`data.version`). |
+
+See [Errors](/errors#error-codes) for the full list.
+
 ## Rate limits
 
-Some routes are rate limited per client IP per minute (for example payment creation on a checkout). A throttled call answers `429` with the message `please wait for few minutes, try again later`, and these headers:
+Some routes are rate limited per minute (for example payment creation on a checkout and card creation). A throttled call answers `429` with the message `please wait for few minutes, try again later`, and these headers:
 
 | Header | Meaning |
 |---|---|
@@ -50,7 +72,7 @@ Some routes are rate limited per client IP per minute (for example payment creat
 | `X-RateLimit-Remaining` | Calls left in the current minute |
 | `X-RateLimit-Reset` | Unix time when the window resets |
 
-Back off until `X-RateLimit-Reset` before retrying.
+Treat the limits as approximate: a count can be shared with other callers and with related routes (creating, reissuing, funding, withdrawing from and freezing cards, and setting a card PIN, share one count of 4 a minute), so you may be throttled before you reach the limit yourself. Back off until `X-RateLimit-Reset` before retrying, and don't build on a fixed number of calls per minute.
 
 ## Need help?
 

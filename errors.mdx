@@ -54,25 +54,34 @@ with `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` header
 | Status | Meaning | Retry? |
 |---|---|---|
 | `400` | The request was refused. Read `message` and `data.code`. Nothing was done. | Not unchanged; fix the request |
-| `401` | Missing or invalid API key (`un-authorized access`). | No; fix the key |
-| `403` | Not allowed: the business is not live (`entity_not_active`), or the key or user lacks permission. | No |
+| `401` | Missing, unknown, deleted or expired API key, or a key used from an address its IP allowlist doesn't include (`un-authorized access`, no `data.code`). A key sent to the other environment gets `data.code` `sandbox_key_on_live` or `live_key_on_sandbox` (see [Authentication](/authentication#failed-authentication)). | No; fix the key or the host |
+| `403` | Not allowed: the business is not live (`entity_not_active`), or its live API access is off for now (`api_access_revoked`, `api_access_paused`, `agreement_resign_required`). | No; see the code |
 | `404` | Not found (for example a checkout older than 7 days). | No |
-| `409` | A request with the same `Idempotency-Key` is still running (`request_in_progress`), or a conflict named by `data.code` (for example `reference_in_progress`, `account_limit_reached`, `customer_id_conflict`, `customer_exists`, `customer_has_account_at_bank`, `card_limit_reached`). Nothing new was started. | For `request_in_progress` and `reference_in_progress`: yes, the same request, after a short wait (`Retry-After` seconds when sent). Otherwise read `data.code` |
+| `409` | Nothing new was started. `request_in_progress`: the first request with this `Idempotency-Key` is still running, or, on routes that run one request at a time per business (sending, converting and verifying payments, card creation and funding, partner money routes), another request from your business is. `request_outcome_unknown`: the first request with this key ended without an answer (see [Retrying safely](#retrying-safely)). Other conflicts are named by `data.code` (for example `reference_in_progress`, `account_limit_reached`, `customer_id_conflict`, `customer_exists`, `customer_has_account_at_bank`, `card_limit_reached`). | For `request_in_progress` and `reference_in_progress`: yes, the same request after `Retry-After` seconds. For `request_outcome_unknown`: **no**, look it up first. Otherwise read `data.code` |
 | `413` | Request body too large (`request_too_large`). | No |
 | `422` | Validation failed (shape 2), an `Idempotency-Key` reused with a different body, or a request refused with a `data.code` (for example `card_type_unavailable`, `invalid_customer_details`). | No; fix the request |
 | `429` | Rate limited (shape 3). | Yes, after `X-RateLimit-Reset` |
-| `5xx` | Our error. The outcome of a money request may be unknown. | Yes, **with the same `Idempotency-Key`** so it can't run twice |
+| `503` | We couldn't run the request right now (`temporarily_unavailable`, `request_lock_unavailable`, `idempotency_unavailable`, or a code named in the table below). | Yes, after `Retry-After` when sent, or a short wait. If `data.retryable` is `false`, look the request up first |
+| other `5xx` | Our error. The outcome of a money request may be unknown. | Not blindly: see [Retrying safely](#retrying-safely) |
 
 ## Error codes
 
 | `data.code` | Status | What it means | What to do |
 |---|---|---|---|
 | `entity_not_active` | 403 | Your business is not live yet. `data.missing` lists what is left. | Finish [going live](/going-live) |
+| `sandbox_key_on_live` | 401 | A sandbox key (`pk_test_`) was sent to live. `message` names the right host. | Send it to the sandbox, or use a live key |
+| `live_key_on_sandbox` | 401 | A live key (`pk_live_`) was sent to the sandbox. | Send it to live, or use a sandbox key |
+| `api_access_revoked` | 403 | Platnova switched off live API access for your business, so its keys no longer work. | An owner or admin can see why under **Settings → Developers**; contact support |
+| `api_access_paused` | 403 | Live API access is paused. `data.reason` says why: `unpaid` (this month's API access fee wasn't paid), `cancelled` (your business cancelled it), `application_incomplete` or `compliance_review`. | An owner or admin can fix it under **Settings → Developers** |
+| `agreement_resign_required` | 403 | Live API access is paused until an owner signs a new version of the merchant agreement. `data.version` is that version and `data.resign_by` the date it was due. | An owner signs it under **Settings → Developers** |
 | `idempotency_key_required` | 400 | This route requires an `Idempotency-Key` and none was sent. | Send one |
 | `idempotency_key_invalid` | 400 | The key is not 1–255 of letters, digits, `_`, `.`, `:`, `-`. | Fix the key |
 | `idempotency_key_reused` | 422 | The key was already used for a different request. | Use a new key for a new request |
-| `request_in_progress` | 409 | The first request with this key is still running. | Retry with the same key |
+| `request_in_progress` | 409 | The first request with this key is still running, or another request from your business is running on a route that takes one at a time. Nothing ran. | Retry the same request, with the same key, after `Retry-After` seconds |
+| `request_outcome_unknown` | 409 | The first request with this key ended without an answer (a `5xx`, or no answer within 10 minutes) and may have gone through. It will not run again under this key. No `Retry-After`. | Don't retry. Look it up with [`GET /v1/payments/by-key/{key}`](/api-reference/payments/by-key) before sending it again under a new key |
 | `idempotency_unavailable` | 503 | We couldn't start the request. Nothing was sent. | Retry with the same key |
+| `request_lock_unavailable` | 503 | We couldn't start the request. Nothing was done. | Retry the same request after `Retry-After` seconds |
+| `temporarily_unavailable` | 503 | A temporary problem on our side. `data.retryable` is `true` when nothing was done. | Retry in a few minutes. If `data.retryable` is `false`, look the request up before sending it again |
 | `request_too_large` | 413 | Body over the size limit. | Send less |
 | `duplicate_reference` | 400 | `POST /v1/payments/send`: you already used this `reference`. `data.transaction_ref` is the existing payment's. Nothing new was sent. | Check the existing payment with [Verify Payment](/payments/verification) |
 | `duplicate_reference` | 400 | Virtual accounts: the `reference` already belongs to another account of your business (another customer, currency or amount). On a dynamic account whose time is up, `data.status` is `expired`. | Use a new reference |
@@ -90,6 +99,7 @@ with `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` header
 | `identity_required` | 422 | `POST /v1/virtual-accounts/create` or `/dynamic`: Nombank opens accounts only against the customer's BVN or NIN, and none is on file. `data.field` is `id_number`. | Send the BVN as `id_number` |
 | `bank_unavailable` | 503 | `POST /v1/virtual-accounts/create`: the bank can't open accounts right now. `data.retryable` is `true`. | Retry later, or use a [dynamic account](/virtual-accounts/dynamic-accounts) |
 | `card_type_unavailable` | 422 | `POST /v1/cards/create`: the `card_type` isn't listed for your customers, is switched off, or can't be issued now (or the card type your `brand` names is switched off). `data.card_type` names it. Nothing was charged. | Choose another type from [`GET /v1/cards/types`](/api-reference/cards/types) (one with `available: true`), or leave `card_type` out and send `brand` |
+| `issuer_paused` | 422 | `POST /v1/cards/create`: the issuer behind this card can't create cards right now. `data.card_type` names the type. Nothing was charged. | Choose another card type, or try again later |
 | `card_limit_reached` | 409 | `POST /v1/cards/create`: the customer already holds the most active virtual cards allowed. `data.max_active` is the limit. Nothing was charged. | [Terminate](/api-reference/cards/terminate) a card the customer no longer uses, then create the new one |
 | `virtual_account_not_found` | 404 | `GET /v1/virtual-accounts/by-reference/{reference}`: no account was opened with this reference. | Check the reference |
 | `duplicate_customer_reference` | 400 | Customers: another of your customers already has this `reference`. `data.id` is that customer. | Use that customer, or a different reference |
@@ -115,4 +125,23 @@ Refunds have their own codes; see [Refunds](/checkout/refunds).
 
 ## Retrying safely
 
-Send an `Idempotency-Key` on every request that creates or moves money. Then a retry after a timeout, a `5xx` or a `409` either returns the first answer or runs once, never twice. See [Making retries safe](/checkout/initiating-checkout#making-retries-safe-idempotency-key).
+Send an `Idempotency-Key` on every request that creates or moves money, and send the same key and the same body when you retry. A request runs at most once under a key:
+
+| What happened to the first request | What a retry with the same key gets |
+|---|---|
+| It finished with an answer (success or refusal) | That answer again, with the header `Idempotent-Replayed: true`. Nothing runs. |
+| It is still running | `409` `request_in_progress` with `Retry-After`. Nothing ran; retry after that many seconds. |
+| It ended in a `5xx`, or got no answer within 10 minutes | `409` `request_outcome_unknown`, with no `Retry-After`. Nothing runs, now or later, under this key. |
+| The key was used for a different request | `422` `idempotency_key_reused`. |
+
+So after a timeout, retry with the same key. After a `5xx` or a `request_outcome_unknown`, don't retry blindly: the first request may have gone through. Look it up with [`GET /v1/payments/by-key/{key}`](/api-reference/payments/by-key) first:
+
+- `payment` set: it went through. Use that payment; don't send it again.
+- `nothing_created: true`: nothing was made. Send it again **under a new key**.
+- `payment` null and `nothing_created: false`: we can't tell yet. Ask again later, or check by your own reference ([Verify Payment](/api-reference/payments/verify) for a payout, the account's reference for a virtual account), and don't send it again until you know.
+
+Keys don't expire: a key you used once always means that request. Use a new key for each new request, for example `order-1042-attempt-1`. See also [Making retries safe](/checkout/initiating-checkout#making-retries-safe-idempotency-key).
+
+<Note>
+`409` `request_in_progress` can also mean that **another** request from your business is running. Sending, converting and verifying payments, card creation and funding, and partner money routes run one request at a time per business. Treat this `409` as "not yet", not as a failure: wait `Retry-After` seconds and send the same request again. Don't run these calls in parallel for one business.
+</Note>
