@@ -18,19 +18,13 @@ curl -X GET https://api.platnova.com/v1/wallets \
 
 Each wallet includes:
 
-- **ID** - Unique wallet identifier
-- **Currency** - Wallet currency
-- **Balance** - Current balance
-- **Status** - Wallet status (active, locked, etc.)
-- **Created At** - Wallet creation timestamp
+- **`id`** - The wallet's id, a plain UUID
+- **`type`** - The currency, lowercase (`ngn`, `usd`)
+- **`amount`** - The balance, as a decimal string
+- **`status`** - `active` or `inactive`
+- **`is_default`** - Whether this is a default wallet
 
-## Wallet Status
-
-Wallets can have different statuses:
-
-- **Active** - Wallet is active and can be used
-- **Locked** - Wallet is locked and cannot be used
-- **Restricted** - Wallet has restrictions
+See [Multi-Currency Wallets](/wallets/multi-currency#wallet-response) for a full response.
 
 ## Balance Management
 
@@ -55,13 +49,10 @@ Balances update automatically when:
 
 ## Funding Wallets
 
-Fund wallets through:
+Money reaches a wallet in these ways:
 
-- Bank transfers
-- Card deposits
-- Payment receipts
-- Virtual account deposits
-- Other payment methods
+- **Payments into your business's own virtual accounts** are credited to the wallet in that currency straight away, net of the fee.
+- **Payments into accounts you opened for your customers** are collected in a pending settlement first, and paid into your wallet at your next settlement (daily unless you change it). See [Where the money goes](/virtual-accounts/receiving-payments#where-the-money-goes) and [List Settlements](/api-reference/settlements/list).
 
 ## Using Wallets
 
@@ -86,14 +77,16 @@ Wallets are used as the source of funds for:
 
 ## Transaction History
 
-View wallet transactions through the Transactions API:
+Your business's transactions, across all its wallets, are listed by the Transactions API. Page through them with `page` and `size`; each transaction names its `wallet`:
 
 ```bash
-curl -X GET https://api.platnova.com/v1/transactions \
+curl -G https://api.platnova.com/v1/transactions \
   -H "X-API-KEY: YOUR_API_KEY" \
-  -G \
-  -d "wallet_id=wallet_123"
+  -d "page=0" \
+  -d "size=20"
 ```
+
+Payments into your customers' accounts are not here: they are listed with each customer, in `GET /v1/customers/{customer_id}/transactions`, and with the settlement that holds them, in [`GET /v1/settlements/{id}/transactions`](/api-reference/settlements/transactions).
 
 ## Best Practices
 

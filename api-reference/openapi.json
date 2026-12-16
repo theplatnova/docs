@@ -796,7 +796,7 @@
     "/v1/virtual-accounts/create": {
       "post": {
         "summary": "Create virtual account (customer)",
-        "description": "Open a virtual bank account for one of your customers.\n\n**Name the customer** with `customer_id` or `customer_reference` (one of the two, not both). `customer_id` may be our customer id or your own id for the customer; `customer_reference` is your own id by its explicit name. If none of your customers has your id yet, send the customer's details (`customer_*` fields) and the customer is created with your id as their `reference`. A customer that already exists needs no details.\n\n**Required for a new customer:** `customer_name` (or `customer_first_name` + `customer_last_name`), `customer_email`, `customer_phone`, `customer_country_code` (defaults to `NG` for NGN) and `customer_date_of_birth`. The date of birth is not needed for NGN when you send `id_number` (BVN): it is taken from the BVN record. `customer_gender` is optional.\n\n**NGN:** in live, `id_number` (BVN) is required unless the customer already has a BVN on file, and it is verified before the account is opened.\n\n**USD:** set a default USD settlement wallet in your dashboard; any account fee is charged to it. The customer needs an address and identity documents on file, so create USD customers with Create Customer first: a customer created from `customer_*` fields has neither.\n\n**`reference`** (optional) opens an account for one loan or order. A customer can hold one account per reference, and repeating the request returns the same account. Without `reference`, a customer has one account per bank.\n\n**Your customer id is the customer.** Within your business a customer is identified by your `customer_id`, not by email, phone or BVN: a `customer_id` we don't know yet creates a new customer even when another of your customers has the same email. Our customer id keeps working as before. **`reference` is the idempotency key**: the same `reference` answers the same account; a new one opens another account for the same customer.\n\n**`provider`** (optional) chooses who opens the account: `bridge` for USD, or a naira bank. Leave it out and nothing changes: the account opens at your default for the currency. A customer holds at most one account per provider per currency. Each entry in `accounts` now names its `provider` and its `status`: `active` (it has its number) or `pending` (the bank is still opening it; `account.issued` or `account.rejected` follows by webhook).",
+        "description": "Open a virtual bank account for one of your customers.\n\n**Name the customer** with `customer_id` or `customer_reference` (one of the two, not both). `customer_id` may be our customer id or your own id for the customer; `customer_reference` is your own id by its explicit name. If none of your customers has your id yet, send the customer's details (`customer_*` fields) and the customer is created with your id as their `reference`. A customer that already exists needs no details.\n\n**Required for a new customer:** `customer_name` (or `customer_first_name` + `customer_last_name`), `customer_email`, `customer_phone`, `customer_country_code` (defaults to `NG` for NGN) and `customer_date_of_birth`. The date of birth is not needed for NGN when you send `id_number` (BVN): it is taken from the BVN record. `customer_gender` is optional.\n\n**NGN:** in live, `id_number` (BVN) is required unless the customer already has a BVN on file, and it is verified before the account is opened. In the sandbox the BVN is not checked and the account number is made up: no bank is called.\n\n**USD:** set a default USD settlement wallet in your dashboard; any account fee is charged to it. The customer needs an address and identity documents on file, so create USD customers with Create Customer first: a customer created from `customer_*` fields has neither.\n\n**`reference`** (optional) names the account by your own reference. A customer holds one open account per bank, whatever the reference: repeating the request with the same `reference` returns the same account, and a new `reference` for a bank where the customer already has an account answers that account with `\"existing\": true` (the new reference is not kept). To collect per order, use a dynamic account.\n\n**One person is one customer.** A `customer_id` we don't know yet creates a customer under it, unless the person is already your customer (the same BVN, or the same email and phone number): then the request is answered for that existing customer. Our customer id keeps working as before.\n\n**`provider`** (optional) chooses who opens the account: `bridge` for USD, or a naira bank. Leave it out and nothing changes: the account opens at your default for the currency. A customer holds at most one account per provider per currency. Each entry in `accounts` now names its `provider` and its `status`: `active` (it has its number) or `pending` (the bank is still opening it; `account.issued` or `account.rejected` follows by webhook).",
         "operationId": "createUserVirtualAccount",
         "tags": [
           "Virtual Account"
@@ -875,6 +875,10 @@
                         "customer_reference": {
                           "type": "string",
                           "description": "Your own id for the customer, when set."
+                        },
+                        "existing": {
+                          "type": "boolean",
+                          "description": "`true` when every account answered is one the customer already held at the bank asked for: nothing was opened or charged, and a new `reference` you sent was not kept. Absent otherwise."
                         },
                         "reference": {
                           "type": "string",
@@ -1245,7 +1249,7 @@
             }
           },
           "422": {
-            "description": "Validation failed; nothing was created. For a new customer, each missing detail is listed by field. A detail in the wrong format is listed under the matching Create Customer field name (`date_of_birth`, `country_code`, `gender`)",
+            "description": "Validation failed; nothing was created. For a new customer, each missing detail is listed by field. A detail in the wrong format is listed under the matching Create Customer field name (`date_of_birth`, `country_code`, `gender`). `nin_required` / `nin_unverified` (Nigerian customers, NGN, when NIN verification is in force): the customer needs a verified NIN first; add it with `PATCH /v1/customers/{id}` and `nin`, then retry",
             "content": {
               "application/json": {
                 "schema": {
@@ -1642,16 +1646,16 @@
                   "data": {
                     "account_name": "PLATNOVA TECHNOLOGIES LTD/PLATNOVA ",
                     "account_no": "9000043059",
-                    "amount": 200,
+                    "amount": 15000,
                     "currency": "ngn",
-                    "bank_name": "BEAMER (GABSYN) MICROFINANCE BANK",
+                    "bank_name": "Nombank MFB",
                     "reference": "BDEPSTbdpLERjSmvg2XbF9iTA0bXxrX8E88BOI",
-                    "email": "emmrysjonathan@gmail.com",
-                    "expires_at": "2026-03-19T23:13:03.140476016Z",
+                    "email": "ada@example.com",
+                    "expires_at": "2026-11-03T11:15:00Z",
                     "payment_session_id": "",
                     "usage": "integration",
-                    "created_at": "2026-03-19T22:53:03.140476016Z",
-                    "customer_id": "aad8aff0-00db-48b0-9bb0-9b399c313438",
+                    "created_at": "2026-11-03T10:15:00Z",
+                    "customer_id": "6f1c2b9e-4a7d-4c3e-9b1a-2d5e8f7a6c01",
                     "customer_reference": "CUST-10293",
                     "order_reference": "ORDER-7781"
                   },
@@ -6223,7 +6227,8 @@
                       "id": "43a2b75e-5c59-429e-872a-2a54c7b17e37",
                       "amount": "150000.00",
                       "label": "",
-                      "is_default": true
+                      "is_default": true,
+                      "nova_tag_settlement": true
                     },
                     {
                       "type": "usd",
@@ -6237,7 +6242,8 @@
                       "id": "5c5e173f-7754-41af-a2ee-b4be7d709e0c",
                       "amount": "2500.50",
                       "label": "",
-                      "is_default": true
+                      "is_default": true,
+                      "nova_tag_settlement": false
                     }
                   ],
                   "error": [],
@@ -6248,6 +6254,425 @@
           },
           "400": {
             "description": "Bad request (e.g. invalid or missing session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/settlements": {
+      "get": {
+        "summary": "List settlements",
+        "description": "Your business's settlements. Payments into accounts you opened for your customers are collected, net of fees, in a `pending` settlement per currency, which is paid into your business wallet at your next settlement (daily unless you change it in the dashboard). Use this to see money you have received but that is not in your wallet yet.",
+        "operationId": "listSettlements",
+        "tags": [
+          "Settlement"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number (0-indexed)",
+            "schema": {
+              "type": "integer"
+            },
+            "example": 0
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Number of items per page",
+            "schema": {
+              "type": "integer"
+            },
+            "example": 20
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "Sort field and direction",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filters",
+            "in": "query",
+            "required": false,
+            "description": "Filter expression",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "export",
+            "in": "query",
+            "required": false,
+            "description": "Set to export results as CSV",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Settlements retrieved successfully (or CSV when export is set)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Settlement"
+                          }
+                        },
+                        "page": {
+                          "type": "integer"
+                        },
+                        "size": {
+                          "type": "integer"
+                        },
+                        "max_page": {
+                          "type": "integer"
+                        },
+                        "total_pages": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "last": {
+                          "type": "boolean"
+                        },
+                        "first": {
+                          "type": "boolean"
+                        },
+                        "visible": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "status": true,
+                  "data": {
+                    "items": [
+                      {
+                        "id": "2d7f0c5e-1b3a-4e8f-9c6d-7a5b4c3d2e1f",
+                        "ref": "STL_EXAMPLE_REF",
+                        "amount": "149850.00",
+                        "currency": "ngn",
+                        "status": "pending",
+                        "volume": 3,
+                        "estimated_settlement_time": "2026-11-04T00:00:00Z",
+                        "created_at": "2026-11-03T10:21:44Z",
+                        "updated_at": "2026-11-03T15:02:10Z"
+                      }
+                    ],
+                    "page": 0,
+                    "size": 20,
+                    "max_page": 0,
+                    "total_pages": 1,
+                    "total": 1,
+                    "last": true,
+                    "first": true,
+                    "visible": 1
+                  },
+                  "error": [],
+                  "message": "operation was successful"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/settlements/{id}": {
+      "get": {
+        "summary": "Get a settlement",
+        "description": "One settlement, with how many payments it holds and the fees taken on them. `wallet` is present only when the settlement pays into a wallet other than your default one for the currency.",
+        "operationId": "getSettlement",
+        "tags": [
+          "Settlement"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The settlement's `id`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The settlement",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "settlement": {
+                          "$ref": "#/components/schemas/Settlement"
+                        },
+                        "payments": {
+                          "type": "integer",
+                          "description": "How many payments the settlement holds."
+                        },
+                        "fees": {
+                          "type": "string",
+                          "description": "The fees taken on those payments, as a decimal string."
+                        },
+                        "wallet": {
+                          "type": "object",
+                          "description": "The wallet this settlement pays into, when it is not your default wallet for the currency.",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "currency": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "status": true,
+                  "data": {
+                    "settlement": {
+                      "id": "2d7f0c5e-1b3a-4e8f-9c6d-7a5b4c3d2e1f",
+                      "ref": "STL_EXAMPLE_REF",
+                      "amount": "149850.00",
+                      "currency": "ngn",
+                      "status": "pending",
+                      "volume": 3,
+                      "estimated_settlement_time": "2026-11-04T00:00:00Z",
+                      "created_at": "2026-11-03T10:21:44Z",
+                      "updated_at": "2026-11-03T15:02:10Z"
+                    },
+                    "payments": 3,
+                    "fees": "150.00"
+                  },
+                  "error": [],
+                  "message": "operation was successful"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "We couldn't find that settlement (or it is another business's)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/settlements/{id}/transactions": {
+      "get": {
+        "summary": "List a settlement's payments",
+        "description": "The customer payments a settlement holds, paginated. These are the same payments listed under each customer's transactions.",
+        "operationId": "listSettlementTransactions",
+        "tags": [
+          "Settlement"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The settlement's `id`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number (0-indexed)",
+            "schema": {
+              "type": "integer"
+            },
+            "example": 0
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Number of items per page",
+            "schema": {
+              "type": "integer"
+            },
+            "example": 20
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "Sort field and direction",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filters",
+            "in": "query",
+            "required": false,
+            "description": "Filter expression",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "export",
+            "in": "query",
+            "required": false,
+            "description": "Set to export results as CSV",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Payments retrieved successfully (or CSV when export is set)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "page": {
+                          "type": "integer"
+                        },
+                        "size": {
+                          "type": "integer"
+                        },
+                        "max_page": {
+                          "type": "integer"
+                        },
+                        "total_pages": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "last": {
+                          "type": "boolean"
+                        },
+                        "first": {
+                          "type": "boolean"
+                        },
+                        "visible": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "We couldn't find that settlement (or it is another business's)",
             "content": {
               "application/json": {
                 "schema": {
@@ -8536,12 +8961,12 @@
           },
           "id_number": {
             "type": "string",
-            "description": "The customer's BVN, for NGN accounts. In live it is required unless the customer already has a BVN on file, and it is verified before the account is opened. When sent for a new customer, `customer_date_of_birth` is not needed: it is taken from the BVN record.",
+            "description": "The customer's BVN, for NGN accounts. In live it is required unless the customer already has a BVN on file, and it is verified before the account is opened; in the sandbox it is not checked. When sent for a new customer, `customer_date_of_birth` is not needed: it is taken from the BVN record.",
             "example": "22212345678"
           },
           "reference": {
             "type": "string",
-            "description": "Optional. Your own reference for this account (a loan, an order). 1 to 64 characters: letters, digits, and `_ . : -`. Unique among your business's accounts. A customer can hold one account per reference; repeating the request with the same reference, customer and currency returns the same account. Reusing it for another customer or currency answers `400` `duplicate_reference`.",
+            "description": "Optional. Your own reference for this account. 1 to 64 characters: letters, digits, and `_ . : -`. Unique among your business's accounts. A customer holds one open account per bank, whatever the reference: repeating the request with the same reference, customer and currency returns the same account; a new reference for a bank where the customer already has an account answers that account with `\"existing\": true`, and the new reference is not kept (looking it up returns `404`). Reusing a reference for another customer or currency answers `400` `duplicate_reference`.",
             "example": "LOAN-2026-0042"
           },
           "codes": {
@@ -8639,7 +9064,7 @@
           },
           "amount": {
             "type": "number",
-            "description": "The amount to collect (NGN). Payments of another amount are still credited; compare `expected_amount` and `paid_amount` on `account.funded`."
+            "description": "The amount to collect (NGN). At Nombank (the default) the payer's bank refuses any other amount and any transfer after `expires_at`. At Paga a payment of another amount, or a late one, is still credited; compare `expected_amount` and `paid_amount` on `account.funded`."
           },
           "lifespan_minutes": {
             "type": "integer",
@@ -8714,7 +9139,7 @@
           "id_number": {
             "type": "string",
             "pattern": "^[0-9]{11}$",
-            "description": "The customer's BVN, used for this account when none is on file (Nombank opens accounts only against a BVN or NIN). Must match the BVN verified for the customer, if any.",
+            "description": "The customer's BVN, used for this account when none is on file (Nombank opens accounts only against a BVN or NIN, in the sandbox too). Must match the BVN verified for the customer, if any.",
             "example": "22212345678"
           }
         },
@@ -9911,6 +10336,10 @@
           "is_default": {
             "type": "boolean",
             "description": "Whether this is a default wallet."
+          },
+          "nova_tag_settlement": {
+            "type": "boolean",
+            "description": "Whether payments to your Nova Tag in this currency are credited to this wallet. At most one wallet per currency."
           }
         }
       },
@@ -9967,6 +10396,60 @@
           "expected_minutes",
           "as_of"
         ]
+      },
+      "Settlement": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The settlement's id."
+          },
+          "ref": {
+            "type": "string",
+            "description": "The settlement's reference."
+          },
+          "amount": {
+            "type": "string",
+            "description": "What the settlement holds so far, as a decimal string. It grows with each payment until the settlement is paid out."
+          },
+          "currency": {
+            "type": "string",
+            "description": "Lowercase currency code.",
+            "example": "ngn"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "completed",
+              "failed"
+            ],
+            "description": "`pending`: still collecting, not yet in your wallet. `completed`: paid into your wallet. `failed`: the payout did not go through."
+          },
+          "volume": {
+            "type": "integer",
+            "description": "How many payments the settlement holds."
+          },
+          "estimated_settlement_time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When a pending settlement is due to be paid out."
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was paid out. Absent until then."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -10097,6 +10580,10 @@
     {
       "name": "Wallet",
       "description": "List and manage wallets"
+    },
+    {
+      "name": "Settlement",
+      "description": "See money collected for you that is not in your wallet yet"
     },
     {
       "name": "Payment",
