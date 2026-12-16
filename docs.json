@@ -215,7 +215,11 @@
             "pages": [
               "api-reference/links/create",
               "api-reference/links/get",
-              "api-reference/links/list"
+              "api-reference/links/list",
+              "api-reference/links/payments",
+              "api-reference/links/options",
+              "api-reference/links/update",
+              "api-reference/links/update-status"
             ]
           },
           {
@@ -236,10 +240,7 @@
           {
             "group": "Invoices",
             "pages": [
-              "api-reference/invoices/create",
-              "api-reference/invoices/get",
-              "api-reference/invoices/list",
-              "api-reference/invoices/update-status"
+              "api-reference/invoices/get"
             ]
           },
           {

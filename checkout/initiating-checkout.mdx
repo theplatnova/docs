@@ -39,7 +39,7 @@ curl -X POST 'https://api.platnova.com/v1/checkout' \
 | `partner_reference` | No | **Your order id.** 1 to 128 characters, no spaces or control characters. It is returned on `GET /v1/checkout/{id}` and echoed in `checkout.paid`, so you can match a payment to an order without parsing URLs. |
 | `success_url` | No | Where the customer is sent after a successful payment, exactly as you send it. Must be an absolute `http` or `https` URL; anything else is refused with `400 invalid success_url`. |
 | `cancel_url` | No, but send it | Where **Cancel and return** sends a customer who decides not to pay. Same rules as `success_url` (`400 invalid cancel_url`). Without it the page shows no return action. |
-| `fee_bearer` | No | `customer` (default: the payer pays the fee on top) or `merchant` (you absorb it). See [Who pays the fee](/checkout/pay-with-platnova-button#who-pays-the-fee). |
+| `fee_bearer` | No | `customer` (default: the payer pays the fee on top) or `merchant` (you absorb it). A `bank_transfer` payment is the exception: the fee always comes out of what arrives. See [Who pays the fee](/checkout/pay-with-platnova-button#who-pays-the-fee). |
 | `line_items` | No | What the payment is for. Each line has `name` (up to 200 characters), `quantity` (1 to 10,000), `unit_amount` (more than 0, at most two decimals) and `partner_line_reference` (1 to 128 characters, unique in the checkout). At most 100 lines, and `quantity × unit_amount` over all lines must equal `amount` exactly, or the request is refused with `400` and `data.code` `line_items_invalid`. Refunds can name lines by `partner_line_reference`. |
 | `payment_options` | No | Ignored. Every checkout offers every method that is live for its currency. Still accepted so older integrations keep working. |
 
@@ -71,16 +71,17 @@ A business that has not finished verification cannot create checkouts. `POST /v1
 | `apple_pay` | One tap on an iPhone, iPad or Mac | USD, EUR, GBP, CAD (NGN soon) |
 | `google_pay` | One tap in Chrome or on Android | USD, EUR, GBP, CAD (NGN soon) |
 | `opay` | Approves the payment in their OPay app | NGN |
-| `bank_account` | Picks their bank and approves in that bank's own app or online banking | NGN |
+| `bank_account` | Picks their bank and approves in that bank's own app or online banking. In CAD, approves an Interac e-Transfer request sent to their email | NGN, GBP, EUR, CAD |
 | `ussd` | Dials a code from any phone, no internet banking needed | NGN |
 | `mobile_money` | Approves a prompt on their phone, paying from a Ghanaian, Kenyan, Ugandan, Rwandan or Tanzanian wallet in that currency at Platnova's rate | all |
 | `crypto` | Pays in crypto | all |
+| `foreign_bank_transfer` | Sends a bank transfer from abroad to your business's own dedicated account details, quoting the exact amount and a short reference | Only currencies switched on for your business |
 
-A method is offered only while it is live for the checkout's currency. Card, Apple Pay, Google Pay and mobile money are cross-currency: a payer may pay in their own currency, sees exactly what they will be charged before paying, and is charged that figure. You are settled the checkout amount in the checkout's currency; the conversion is Platnova's, not yours. With `"fee_bearer": "merchant"`, `tag_transfer` is not offered (see [Who pays the fee](/checkout/pay-with-platnova-button#who-pays-the-fee)).
+A method is offered only while it is live for the checkout's currency. Card, Apple Pay, Google Pay and mobile money are cross-currency: a payer may pay in their own currency, sees exactly what they will be charged before paying, and is charged that figure. You are settled the checkout amount in the checkout's currency; the conversion is Platnova's, not yours. A card payment made in a currency other than the checkout's can't be refunded through the API (see [Refunds](/checkout/refunds#which-payments-can-be-refunded)). With `"fee_bearer": "merchant"`, `tag_transfer` is not offered (see [Who pays the fee](/checkout/pay-with-platnova-button#who-pays-the-fee)).
 
 ### Crypto payments
 
-The payer is shown an invoice in coins for the checkout amount. What arrives can differ slightly: wallets and networks shave off fees, and payers sometimes send a little less or more. Platnova values the coins that actually arrived at the market rate when the payment settles, and never credits more than the crypto processor delivered. A payment that covers the invoice is booked as successful even if the processor calls it `partially_paid`. One that falls short is booked as partially completed, and you are credited what arrived.
+The payer is shown an invoice in coins for the checkout amount plus Platnova's fee and VAT (with `"fee_bearer": "merchant"`, for the checkout amount alone). What arrives can differ slightly: wallets and networks shave off fees, and payers sometimes send a little less or more. Platnova values the coins that actually arrived at the market rate when the payment settles, and never credits more than the crypto processor delivered. A payment that covers the invoice is booked as successful even if the processor calls it `partially_paid`. One that falls short is booked as partially completed and you are credited what arrived, but the checkout is **not** marked paid: no `checkout.paid` is sent, `GET /v1/checkout/{id}` stays `pending` and [verification](/payments/verification) does not report it paid. You hear about it only through the [`defi.payment` webhook](/webhooks/overview#defi-payment), with `booking_status` `partially_completed`. Settle the difference with the payer yourself.
 
 Each crypto deposit records the breakdown: the amount requested, the coins received and their coin, what those coins were worth, the rate, the fee and the amount credited. You can see it in the transaction details on the dashboard, in the transaction CSV export and in the [`defi.payment` webhook](/webhooks/overview#defi-payment).
 
@@ -104,9 +105,9 @@ Each crypto deposit records the breakdown: the amount requested, the coins recei
     "source": "api",
     "entity": {
       "id": "67fa2a59-5d73-4f9c-be49-2a3a8c391cde",
-      "name": "Techies 2 Ltd",
-      "legal_name": "Techies 2 Ltd",
-      "username": "techies2ltd",
+      "name": "Example Store Ltd",
+      "legal_name": "Example Store Ltd",
+      "username": "examplestore",
       "country_code": "NG",
       "status": "ACTIVE"
     },
@@ -134,4 +135,4 @@ Redirect your customer to `data.url`. Store `data.id` against the order: it is h
 
 ## How long a checkout lives
 
-The checkout page can be opened and paid for **7 days**. After that `GET /v1/checkout/{id}` answers `404 checkout not found`, even for a checkout that was paid. A paid checkout's payment stays verifiable for good with [`POST /v1/payments/verify`](/payments/verification), using the checkout `id`.
+The checkout page can be opened and paid for **7 days**. After that, `GET /v1/checkout/{id}` answers from what was recorded: a paid checkout still reads `success` with its payment details, and an unpaid one reads `expired`, or answers `404` if no payment was ever started on it (see [Retrieving checkout](/checkout/retrieving-checkout)). A paid checkout's payment stays verifiable for good with [`POST /v1/payments/verify`](/payments/verification), using the checkout `id`.

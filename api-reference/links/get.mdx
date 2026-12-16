@@ -5,4 +5,4 @@ openapi: "GET /v1/links/{uid}/stats"
 
 ## Overview
 
-Retrieve detailed information about a payment link including statistics and payment history. This endpoint allows you to view link performance and track payments made through the link.
+Retrieve a payment link by its `id` with its totals: revenue, completed payments, unique payers and views. A link that doesn't exist answers `400`; another business's link answers `403`. To list the payments themselves, use [List payments on a link](/api-reference/links/payments).
