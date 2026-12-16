@@ -109,10 +109,10 @@ Create checkouts, handle `checkout.paid`, verify payments and test refunds.
 Complete business verification and pay the verification fee. See [Going live](/going-live).
 </Step>
 <Step title="Switch keys and URL">
-Create a live API key in the dashboard, point your integration at `https://api.platnova.com`, and register your live webhook endpoint.
+Turn on live API access and create a live API key under **Settings → Developers** (see [Going live](/going-live)), point your integration at `https://api.platnova.com`, and register your live webhook endpoint.
 </Step>
 </Steps>
 
 ## Webhooks
 
-Both environments send webhooks. Register a separate endpoint (and keep a separate secret) for each: in the sandbox dashboard ([sandbox.business.platnova.com](https://sandbox.business.platnova.com)) under **Developers → Webhooks**, and in the live dashboard under **Settings → Developers → Manage Webhooks**. See [Where to manage webhooks](/webhooks/overview#where-to-manage-webhooks).
+Both environments send webhooks. Register a separate endpoint (and keep a separate secret) for each: in the sandbox dashboard ([sandbox.business.platnova.com](https://sandbox.business.platnova.com)) under **Developers → Webhooks**, and in the live dashboard under **Settings → Developers → Webhooks** ([business.platnova.com/settings/webhooks](https://business.platnova.com/settings/webhooks)). Give the endpoint's final URL: redirects are not followed, and a URL that answers with a redirect is refused when you add it. See [Where to manage webhooks](/webhooks/overview#where-to-manage-webhooks).
