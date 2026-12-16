@@ -67,6 +67,7 @@ You can add several endpoints, each with its own URL, secret and events: for exa
 | `account.rejected` | Virtual Account Refused by the Bank |
 | `account.replaced` | Customer Account Replaced at Another Bank |
 | `account.funded` | Account Funded |
+| `account.deposit.held` | Payment Held, Not Credited |
 | `customer.approved` | Customer Approved |
 | `customer.rejected` | Customer Rejected |
 | `customer.paused` | Customer Paused |
@@ -641,7 +642,7 @@ All three events are signed and delivered like every other event: verify `X-Plat
 
 ### account.replaced
 
-Sent when a customer account you opened is given a replacement at another bank, because the bank the old account is at no longer receives payments for Platnova (PalmPay, from November 2026). One event per account. The old account keeps receiving payments: money sent to it still reaches your customer's balance. From `cutover_at`, the old account is listed as `retired` with `replaced_by`, and the new one becomes the default. Give your customer the new number before then.
+Sent when a customer account you opened is given a replacement at another bank, because the bank the old account is at no longer receives payments for Platnova (PalmPay, from November 2026). One event per account. Until `cutover_at`, the old account keeps receiving payments as before. From `cutover_at`, the old account is listed as `retired` with `replaced_by`, the new one becomes the default, and a payment to an old PalmPay account is held for review (see [`account.deposit.held`](#account-deposit-held)). Give your customer the new number before then.
 
 ```json
 {
@@ -675,9 +676,46 @@ Sent when a customer account you opened is given a replacement at another bank, 
 | `previous` | The account your customer has today. It keeps receiving payments |
 | `current` | The account to give your customer instead |
 | `reason` | `bank_retired`: the previous account's bank no longer receives payments for Platnova |
-| `cutover_at` | When the previous account starts being listed as retired. Payments to it are still credited after this |
+| `cutover_at` | When the previous account starts being listed as retired. From then, payments to a PalmPay account are held, not credited |
 
 See [Replaced accounts](/virtual-accounts/replaced-accounts).
+
+### account.deposit.held
+
+Sent instead of `account.funded` when a payment into an account you opened for a customer is **held for review and not credited**. Don't credit your customer for it. If we release it after review, `account.funded` follows as for any payment; if we send it back to the payer, this event comes again with `status` `returned`.
+
+```json
+{
+  "event": "account.deposit.held",
+  "timestamp": "2026-11-26T14:05:12Z",
+  "customer_id": "6f1c2b9e-4a7d-4c3e-9b1a-2d5e8f7a6c01",
+  "data": {
+    "hold_id": "0b4e7c1a-8d2f-4f6e-9a3b-5c7d1e2f3a4b",
+    "status": "under_review",
+    "reason": "retired_account",
+    "message": "Money was paid into an old account number that is no longer in use. It has not been credited and is under review. Use the customer's new account number going forward.",
+    "virtual_account_id": "9b2f6a10-3c4d-4e5f-8a7b-1c2d3e4f5a6b",
+    "virtual_account_number": "8012345678",
+    "virtual_account_bank_name": "PalmPay",
+    "virtual_account_bank_code": "100033",
+    "replaced_by": "3c8d2e1f-6a7b-4c5d-9e0f-1a2b3c4d5e6f",
+    "paid_amount": 25000,
+    "currency": "NGN",
+    "provider_reference": "PROVIDER_REFERENCE",
+    "customer_reference": "CUST-10293"
+  }
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| `hold_id` | Our id for the held payment. The `returned` event carries the same one |
+| `status` | `under_review`: held, not credited. `returned`: sent back to the payer, never credited |
+| `reason` | `retired_account` (paid into an old account after its cut-over, see [Replaced accounts](/virtual-accounts/replaced-accounts)), `under_review` (the account is held for review), `business_closed`, or `overpayment` (the payer sent more than the account asked for: what was asked is credited, the rest is held) |
+| `message` | A sentence you can show your customer |
+| `replaced_by` | The `id` of the account that replaced this one, when there is one |
+| `paid_amount` | What the payer sent, in `currency` |
+| `customer_reference` | Your own id for the customer, when you gave one |
 
 ### customer.approved
 

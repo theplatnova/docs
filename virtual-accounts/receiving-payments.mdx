@@ -11,8 +11,25 @@ When a payment is sent to a virtual account:
 
 1. The payer uses the account details (account number, bank name, routing numbers)
 2. The payment is processed through the banking network
-3. Funds are automatically credited to your business wallet
-4. You receive a notification of the payment
+3. We take the deposit fee and credit the rest (see [Where the money goes](#where-the-money-goes))
+4. You receive the [`account.funded`](/webhooks/overview#account-funded) webhook
+
+## Where the money goes
+
+Where a payment lands depends on whose account it was paid into.
+
+| Paid into | Where the money goes | When you can use it |
+|---|---|---|
+| An account you opened **for a customer** (`POST /v1/virtual-accounts/create`) | Your business's **pending settlement** in that currency, net of the fee | At your next settlement, when it is paid into your business wallet in that currency |
+| Your **business's own** account | Your business wallet in that currency, net of the fee | Straight away |
+
+For a customer's account, the payment is recorded against the customer: it appears in `GET /v1/customers/{customer_id}/transactions` and in the customer's view in the dashboard. The customer's wallet is created by their first deposit, but its balance stays at `0`: the money is yours, held in your settlement until it is paid out. Before the first deposit the dashboard shows the customer with **No wallet assigned yet**; that is expected.
+
+Your settlement schedule (daily unless you change it) is under **Settings → Settlements** in the dashboard.
+
+The fee is your deposit fee for the currency, plus VAT where it applies. `account.funded` carries both figures: `paid_amount` is what the payer sent, `fee` what we took, and `amount` what was credited.
+
+In the sandbox, simulate a payment with `POST /v1/sandbox/simulate/deposit`; it goes through these same steps. See [Simulating a payment into a virtual account](/environments#simulating-a-payment-into-a-virtual-account).
 
 ## Account Details for Payers
 
@@ -46,8 +63,8 @@ Payments can be sent using various methods:
 1. Payer initiates transfer using account details
 2. Payment is processed by the banking network
 3. Funds arrive in the virtual account
-4. Funds are automatically credited to your business wallet
-5. Transaction appears in your transaction history
+4. The deposit fee is taken and the rest is credited (see [Where the money goes](#where-the-money-goes))
+5. The transaction appears in your transaction history, or the customer's
 
 ### Processing Times
 
@@ -58,15 +75,14 @@ Payments can be sent using various methods:
 
 ## Tracking Payments
 
-Monitor incoming payments through the Transactions API:
+Payments into a customer's account are listed with that customer's transactions:
 
 ```bash
-curl -X GET https://api.platnova.com/v1/transactions \
-  -H "X-API-KEY: YOUR_API_KEY" \
-  -G \
-  -d "type=deposit" \
-  -d "virtual_account_id=va_123"
+curl https://api.platnova.com/v1/customers/CUSTOMER_ID/transactions \
+  -H "X-API-KEY: YOUR_API_KEY"
 ```
+
+Payments into your business's own accounts are in `GET /v1/transactions`. In both, the webhook below is the quickest way to learn of a payment.
 
 ## Payment Notifications
 
