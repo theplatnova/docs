@@ -14,7 +14,7 @@ You do not need to withdraw first. A card cannot be withdrawn below USD 1.00, bu
 - The card issuer returns the balance and it is credited back automatically, the same way a [withdrawal](/api-reference/cards/withdraw) is credited. This usually takes less than a minute.
 - `balance_refund` in the response tells you where it stands:
   - `none`: there was nothing on the card.
-  - `pending`: the balance is on its way back. You receive the `card.termination_refund` webhook when it lands.
+  - `pending`: the balance is on its way back. You receive the `card.termination.refund` webhook when it lands.
   - `refunded`: it was credited during this request.
 - You also receive `card.terminated` when the card is closed.
 

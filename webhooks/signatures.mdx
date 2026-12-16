@@ -11,6 +11,7 @@ Every webhook endpoint has a **secret**. When the endpoint is signed, every call
 |---|---|---|
 | `X-Platnova-Signature` | The endpoint is signed | `sha256=` followed by the lowercase hex HMAC-SHA256 of the raw request body, keyed with the endpoint secret |
 | `X-Platnova-Key-Id` | The endpoint is signed | The first 8 hex characters of SHA-256 of the secret that produced `X-Platnova-Signature` (see [Key id](#key-id)) |
+| `X-Platnova-Event-Id` | Every delivery, signed or not | The event's own id, also in the body as `event_id`. Deduplicate on it (see [Order and duplicates](/webhooks/delivery#order-and-duplicates)) |
 | `X-Webhook-Secret`, `X-Auth-Secret` | Every endpoint, until **1 January 2027** for signed endpoints | The endpoint secret itself, in plain text. This is the legacy check and is being retired |
 
 **Which endpoints are signed.** Every endpoint created on or after **24 September 2026** is signed. Endpoints created before that date are not signed unless we have switched signing on for you. Until then they receive only the plain-text `X-Webhook-Secret` and `X-Auth-Secret` headers, with no end date. To have an older endpoint signed, contact support, or delete it and create it again.
@@ -168,7 +169,7 @@ Endpoint owners and developers are told by email whenever a secret is regenerate
 ## Sending a test event
 
 <Note>
-**Coming soon.** This feature is not live yet; this section describes how it will work. Until it ships, only `X-Platnova-Signature` (and the legacy plain-text headers) are sent.
+**Coming soon.** The **Send test event** button and `POST /v1/webhooks/{id}/test` are not live yet; this section describes how they will work. Real deliveries already carry every header in [The headers we send](#the-headers-we-send).
 </Note>
 
 To check your receiver end to end, use **Send test event** in the endpoint's menu. The dashboard calls `POST /v1/webhooks/{id}/test`, which sends this body straight away, signed exactly like a real delivery:
