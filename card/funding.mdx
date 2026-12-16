@@ -3,11 +3,13 @@ title: "Funding & Withdrawals"
 slug: "card/funding"
 ---
 
-Manage card balances by depositing funds from your wallet or withdrawing funds back to your wallet. These operations help you control spending and manage card balances effectively.
+Manage card balances by depositing funds from your wallet or withdrawing funds from the card. Both are asynchronous: the request is accepted with `transaction_status` `processing`, and a webhook tells you the outcome.
+
+Send an `Idempotency-Key` with every deposit and withdrawal. A retry with the same key returns the first answer instead of moving money twice.
 
 ## Funding Cards
 
-Add funds to a card from your business wallet. Deposits are processed instantly and the card balance is updated immediately.
+Add funds to a card from one of your wallets.
 
 ### Depositing Funds
 
@@ -15,16 +17,26 @@ Add funds to a card from your business wallet. Deposits are processed instantly 
 curl -X POST https://api.platnova.com/v1/cards/{card_id}/deposit \
   -H "X-API-KEY: YOUR_API_KEY" \
   -H "Content-Type: application/json" \
+  -H "Idempotency-Key: fund-card-18ee492a-1" \
   -d '{
-    "amount": "250.00"
+    "currency": "usd",
+    "amount": 250,
+    "wallet_id": "YOUR_WALLET_ID"
   }'
 ```
 
+| Field | Required | Description |
+|---|---|---|
+| `currency` | Yes | The currency `amount` is in, normally the card's (`usd`). |
+| `amount` | Yes | A number, not a string. Must be more than 0. |
+| `wallet_id` | Yes | The id of your wallet to pay from. |
+
 ### Deposit Requirements
 
-- Funds must be available in your wallet
-- Wallet currency must match card currency
-- Minimum deposit amounts may apply depending on currency
+- The wallet is debited `amount` converted into its own currency, plus the funding fee. It must hold enough.
+- The card must be `active`: a frozen or terminated card can't be funded.
+- The card's customer must be active.
+- Your customer card funding limits apply: one deposit outside them answers `card_amount_below_minimum` or `card_amount_above_maximum`, and a customer's deposits past the daily cap answer `card_daily_limit_exceeded`.
 
 ### Deposit Response
 
@@ -32,21 +44,28 @@ curl -X POST https://api.platnova.com/v1/cards/{card_id}/deposit \
 {
   "status": true,
   "data": {
-    "transaction_id": "txn_123",
-    "card_id": "card_456",
-    "amount": "250.00",
-    "currency": "USD",
-    "previous_balance": "100.00",
-    "new_balance": "350.00",
-    "status": "success"
+    "customer": {
+      "id": "43a2b75e-5c59-429e-872a-2a54c7b17e34",
+      "first_name": "John",
+      "last_name": "Doe",
+      "email": "john.doe@example.com"
+    },
+    "card_id": "18ee492a-617c-4878-958a-2ee08dc20ff4",
+    "transaction_reference": "UTR_7HeRoy4CRl6hcOOqAzwAeo0WLLMMbt",
+    "transaction_status": "processing",
+    "currency": "usd",
+    "amount": "250"
   },
-  "message": "Deposit successful"
+  "error": [],
+  "message": "operation was successful"
 }
 ```
 
+The card is funded when you receive the `card.funded` webhook. If the funding fails, you receive `card.funding.failed` and the money is back in your wallet.
+
 ## Withdrawing Funds
 
-Retrieve funds from a card back to your business wallet. Withdrawals reduce the card balance accordingly.
+Take funds off a card. The money is credited to your business as a settlement in the card's currency (see [Settlements](/api-reference/settlements/list)).
 
 ### Withdrawing Funds
 
@@ -54,16 +73,24 @@ Retrieve funds from a card back to your business wallet. Withdrawals reduce the 
 curl -X POST https://api.platnova.com/v1/cards/{card_id}/withdraw \
   -H "X-API-KEY: YOUR_API_KEY" \
   -H "Content-Type: application/json" \
+  -H "Idempotency-Key: withdraw-card-18ee492a-1" \
   -d '{
-    "amount": "150.00"
+    "currency": "usd",
+    "amount": 150
   }'
 ```
 
+| Field | Required | Description |
+|---|---|---|
+| `currency` | Yes | The card's currency (`usd`). Any other currency is refused. |
+| `amount` | Yes | A number, not a string. Must be more than 0. |
+
 ### Withdrawal Requirements
 
-- Card must have sufficient balance
-- Card must be in active status (not frozen or cancelled)
-- Minimum withdrawal amounts may apply
+- A withdrawal fee is taken from the card on top of `amount`.
+- The card must keep at least USD 1.00 after the amount and the fee. To take everything off a card, [terminate](/api-reference/cards/terminate) it instead.
+- Only one withdrawal can be in progress on a card at a time.
+- Your customer card withdrawal limits apply.
 
 ### Withdrawal Response
 
@@ -71,17 +98,26 @@ curl -X POST https://api.platnova.com/v1/cards/{card_id}/withdraw \
 {
   "status": true,
   "data": {
-    "transaction_id": "txn_789",
-    "card_id": "card_456",
-    "amount": "150.00",
-    "currency": "USD",
-    "previous_balance": "350.00",
-    "new_balance": "200.00",
-    "status": "success"
+    "customer": {
+      "id": "43a2b75e-5c59-429e-872a-2a54c7b17e34",
+      "first_name": "John",
+      "last_name": "Doe",
+      "email": "john.doe@example.com"
+    },
+    "card_id": "18ee492a-617c-4878-958a-2ee08dc20ff4",
+    "transaction_reference": "UTR_3jtbBJC7lPJmYfcJXEWfaN2Sk1t57T",
+    "transaction_status": "processing",
+    "currency": "usd",
+    "amount": "150",
+    "fee": "0.5",
+    "amount_deducted_from_card": "150.5"
   },
-  "message": "Withdrawal successful"
+  "error": [],
+  "message": "operation was successful"
 }
 ```
+
+`amount_deducted_from_card` is `amount` plus `fee`. You receive the `card.withdrawal` webhook when the withdrawal is done.
 
 ## Checking Card Balance
 
@@ -92,7 +128,7 @@ curl -X GET https://api.platnova.com/v1/cards/{card_id} \
   -H "X-API-KEY: YOUR_API_KEY"
 ```
 
-The response includes the current balance in the card's currency.
+The card's balance is `amount` in the response, in the card's `currency`.
 
 ## Transaction History
 

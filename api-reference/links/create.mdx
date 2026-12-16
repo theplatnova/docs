@@ -5,4 +5,4 @@ openapi: "POST /v1/links"
 
 ## Overview
 
-Create a payment link that can be shared with customers to collect payments. Payment links allow you to generate shareable URLs that customers can use to make payments without requiring them to have an account.
+Create a payment link that customers can pay without an account. The response's `url` is a short code: send the payer to `https://pay.platnova.com?link_id={url}`. For `bank_transfer`, `value` is the `id` of one of your own bank accounts, not a bank code. See [Creating links](/payment-links/creating-links).

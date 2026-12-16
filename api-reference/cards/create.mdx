@@ -5,9 +5,13 @@ openapi: "POST /v1/cards/create"
 
 ## Overview
 
-Create a USD virtual card for a customer. This endpoint allows you to issue a new virtual card with a specified currency, brand, and initial funding amount. A wallet_id and amount can be optionally specified to change the default currency funding wallet and initial amount in the card respectively. The card will be linked to the customer's account and can be used for online and in-store purchases.
+Create a USD virtual card for a customer. `currency` is the currency of the wallet that pays (your default wallet in that currency, or the one you name in `wallet_id`). `amount` is optional, a whole number in `currency`: left out, the type's minimum is loaded. The creation fee is charged on top.
 
-Choose the card with `card_type`, an `id` from [List Card Types](/api-reference/cards/types). Leaving `card_type` out keeps today's behaviour: `brand` chooses the card as before. A customer can hold up to `max_active` active virtual cards (3 unless your business has its own limit); past it the answer is `409` `card_limit_reached`. A type that can't be issued answers `422` `card_type_unavailable`. Nothing is charged in either case. See [Card types](/card/overview#card-types).
+Creating a card is asynchronous. The answer has `card_status` `processing` and the `card_id`. Get Card and List Cards don't return the card until it is issued. Wait for the `card.created` webhook; a card that isn't issued sends `card.kyc_failed` or `card.cancelled`, and what you paid is refunded.
+
+The customer must be active and have an ID document a card can be issued on. See [ID needed for a card](/card/overview#id-needed-for-a-card). Send an `Idempotency-Key`, so a retry can't create a second card.
+
+Choose the card with `card_type`, an `id` from [List Card Types](/api-reference/cards/types). Leaving `card_type` out keeps today's behaviour: `brand` chooses the card as before. A customer can hold up to `max_active` active virtual cards (3 unless your business has its own limit); past it the answer is `409` `card_limit_reached`. A customer gets one card of the same type or network every 30 days. A type that can't be issued answers `422` `card_type_unavailable`, and one whose issuer isn't taking new cards answers `422` `issuer_paused`. Nothing is charged in any of these cases. See [Card types](/card/overview#card-types).
 
 ## NIN
 

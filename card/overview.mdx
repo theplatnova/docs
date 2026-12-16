@@ -3,25 +3,25 @@ title: "Overview"
 slug: "card/overview"
 ---
 
-Virtual cards allow you to issue cards to your customers, employees, or vendors with spending controls and real-time transaction monitoring. Cards can be created instantly and managed programmatically through our API.
+Virtual cards allow you to issue cards to your customers, employees, or vendors and manage them programmatically through our API.
 
 ## What Are Virtual Cards?
 
-Virtual cards are digital payment cards that can be used for online and in-store purchases. Each card is linked to a customer and can be funded from your business wallet. Cards support multiple currencies and can be frozen, unfrozen, or have funds withdrawn as needed.
+Virtual cards are digital payment cards that can be used for online and in-store purchases. Each card is linked to a customer and is funded from your business wallets. Cards can be frozen, unfrozen, terminated, or have funds withdrawn as needed.
 
 ## Key Features
 
-### Instant Card Creation
+### Card Creation
 
-Create cards instantly for your customers with a simple API call. Cards are provisioned immediately and can be used right away for online purchases.
+Create a card for a customer with one API call. The card is issued in the background: the answer says `processing`, and the `card.created` webhook tells you when the card is ready to use.
 
-### Multi-Currency Support
+### USD Cards
 
-Issue cards in multiple currencies including USD, NGN, and other supported currencies. Each card operates in a single currency, but you can create multiple cards for different currencies.
+Cards are USD cards. You can pay for and fund them from a wallet in another currency, for example NGN: `currency` in the request names the wallet's currency, and the amount is converted.
 
 ### Spending Controls
 
-Manage card spending through various controls including balance limits, transaction limits, and merchant restrictions. Cards can be frozen instantly to prevent unauthorized use.
+Freeze a card through the API at any time to stop it being used. Spending limits and blocked merchant categories are set in the dashboard; they can't be set with an API key.
 
 ### Real-Time Monitoring
 
@@ -29,17 +29,20 @@ Track all card activity in real-time including purchases, deposits, withdrawals,
 
 ### Card Management
 
-Full lifecycle management including card creation, funding, withdrawal, freezing, and unfreezing. Cards can be updated with new spending limits or restrictions as needed.
+Full lifecycle management including card creation, funding, withdrawal, freezing, unfreezing and termination.
 
 ## Card Lifecycle
 
 ### Creating Cards
 
-When you create a card, you specify the currency, the card type (or, as before, the brand), initial funding amount, and the customer it's assigned to. The card is created instantly and can be used immediately.
+When you create a card, you specify the currency of the wallet that pays, the card type (or, as before, the brand), the initial funding amount, and the customer it's assigned to. Your wallet is debited at once, and the answer has `card_status` `processing`. The card isn't returned by Get Card or List Cards until it is issued. Then you receive one of these webhooks:
+
+- `card.created`: the card is issued and can be used.
+- `card.kyc_failed` or `card.cancelled`: the card was not issued, and what you paid is refunded.
 
 ### Funding Cards
 
-Add funds to cards from your business wallet at any time. Deposits are processed instantly and the card balance is updated immediately.
+Add funds to cards from your business wallets at any time. A deposit is accepted as `processing`; the `card.funded` webhook tells you the card is funded, or `card.funding.failed` that the money is back in your wallet.
 
 ### Card Usage
 
@@ -47,7 +50,7 @@ Cards can be used for online purchases, in-store payments, and other transaction
 
 ### Withdrawing Funds
 
-Retrieve funds from cards back to your business wallet when needed. Withdrawals reduce the card balance accordingly.
+Take funds off a card when needed. A withdrawal fee is taken from the card, the card must keep USD 1.00, and the money is credited to your business as a settlement. The `card.withdrawal` webhook tells you when it is done.
 
 ### Freezing and Unfreezing
 
@@ -80,12 +83,53 @@ curl -X POST https://api.platnova.com/v1/cards/create \
 - With `card_type`, the card type decides the issuer and the network, and `brand` is ignored.
 - The response and the [`card.created`](/webhooks/overview#card-created) webhook name the card's `card_type` and its `provider` (the issuer). `provider` is for your records; show your customers the type's `name`.
 - A type that isn't listed, is switched off, or can't be issued now answers `422` `card_type_unavailable`. Nothing is charged. Choose another type from the list. The same applies when you send a `brand` whose card type has been switched off.
+- A type whose issuer isn't taking new cards is listed with `available: false`. Creating one anyway answers `422` `issuer_paused`, with `data.card_type` and `data.next_step`. Nothing is charged. Choose another type, or try again later.
+- `brand` is the `id` of a card type (for example `mastercard`), not a card network. A `brand` no card type has answers `400` `card brand ... not found`.
 
-## Active card limit
+## Limits on new cards
+
+### Active card limit
 
 One customer can hold at most `max_active` active virtual cards: 3, unless your business has agreed its own limit. `GET /v1/cards/types` returns the number that applies to you. Every virtual card counts until it is terminated, frozen cards and cards still being made included; a card refused at issue does not count.
 
 The limit applies however the card is chosen, by `card_type` or by `brand`. At the limit, Create Card answers `409` `card_limit_reached` with `data.max_active`, and nothing is charged. [Terminate](/api-reference/cards/terminate) a card the customer no longer uses, then create the new one.
+
+### One card of a kind every 30 days
+
+A customer can get one card of the same type, or of the same network (for example one Visa card, whichever Visa type it is), every 30 days. A terminated card doesn't count. A second one answers `400` with a message such as `only 1 visa card allowed in a month`, and nothing is charged.
+
+### Amount and fee
+
+`amount` is a whole number in `currency`. Leave it out and the type's minimum (`fee.min_amount` in List Card Types) is loaded anyway. The creation fee (`fee.creation`) is charged on top.
+
+## ID needed for a card
+
+A card is issued on the customer's identity. Before anything is charged, Create Card checks that the customer:
+
+- Is active. A customer who isn't answers `403`.
+- Has an ID document a card can be issued on: a NIN (`nin`), BVN (`bvn`), passport (`passport`), driver's licence (`drivers_license`) or voter's card (`voters_card`).
+- Has a date of birth, if the ID is a NIN.
+- Has an image of the front of the ID (`front_doc`), if the ID is a passport, driver's licence or voter's card.
+
+Send the document in the `documents` array when you [create the customer](/api-reference/customers/create#identity-documents), or add it with [Update Customer](/api-reference/customers/update). Missing details answer `400` with a message saying what to add. Documents still being saved answer `409` `customer_documents_processing`: retry the same request, with the same `Idempotency-Key`, after `Retry-After` seconds. Documents that couldn't be saved answer `422` `customer_documents_failed`: send them again with Update Customer.
+
+For a Nigerian customer, Create Card and Deposit also need a verified NIN from **23 December 2026, 10:00 WAT** on live (now in the sandbox), or answer `422` `nin_required` or `nin_unverified`. See [NIN verification](/customers/nin-verification).
+
+## Idempotency
+
+Create Card, Deposit and Withdraw move money. Send an `Idempotency-Key` header with each, and reuse it when you retry: the card is never created, funded or withdrawn twice. See [Errors](/errors).
+
+## Sandbox
+
+In the sandbox, cards are made without a card issuer:
+
+- The same checks run as in live: the ID check, the card type, the limits and `issuer_paused`.
+- The card is issued shortly after the request, and you receive `card.created` as in live.
+- The card number and expiry are random, and the billing address is `123 Main St, New York, NY 10001`.
+- Reveal returns the masked number with `123456` in place of the hidden digits, and CVV `567`.
+- A card paid from a non-USD wallet keeps that wallet's currency in the sandbox. In live, every card is USD.
+
+Sandbox cards can't be used for real payments.
 
 ## Card Information
 
@@ -96,7 +140,7 @@ Each card includes detailed information such as:
 - CVV (available through reveal endpoint)
 - Cardholder name
 - Billing address
-- Card status (active, frozen, cancelled)
+- Card status (`active`, `inactive` for frozen, `canceled` for terminated; see [Card Statuses](/card/management#card-statuses))
 
 ## Security
 

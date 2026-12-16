@@ -197,6 +197,7 @@
             "group": "Payments",
             "pages": [
               "api-reference/payments/send",
+              "api-reference/payments/quote",
               "api-reference/payments/verify",
               "api-reference/payments/by-key"
             ]
@@ -205,6 +206,8 @@
             "group": "Transactions",
             "pages": [
               "api-reference/transactions/list",
+              "api-reference/transactions/get",
+              "api-reference/transactions/payouts",
               "api-reference/transactions/receipt"
             ]
           },
@@ -213,7 +216,11 @@
             "pages": [
               "api-reference/links/create",
               "api-reference/links/get",
-              "api-reference/links/list"
+              "api-reference/links/list",
+              "api-reference/links/payments",
+              "api-reference/links/options",
+              "api-reference/links/update",
+              "api-reference/links/update-status"
             ]
           },
           {
@@ -234,10 +241,7 @@
           {
             "group": "Invoices",
             "pages": [
-              "api-reference/invoices/create",
-              "api-reference/invoices/get",
-              "api-reference/invoices/list",
-              "api-reference/invoices/update-status"
+              "api-reference/invoices/get"
             ]
           },
           {
@@ -254,6 +258,14 @@
             "group": "Wallets",
             "pages": [
               "api-reference/wallets/list"
+            ]
+          },
+          {
+            "group": "Settlements",
+            "pages": [
+              "api-reference/settlements/list",
+              "api-reference/settlements/get",
+              "api-reference/settlements/transactions"
             ]
           }
         ]

@@ -12,11 +12,11 @@ Call `GET /v1/transactions/{id}/receipt` with the transaction ID (the same `id` 
 ## Request
 
 ```bash
-curl -X GET "https://api.platnova.com/v1/transactions/trx_43a2b75e-5c59-429e-872a-2a54c7b17e34/receipt" \
+curl -X GET "https://api.platnova.com/v1/transactions/43a2b75e-5c59-429e-872a-2a54c7b17e34/receipt" \
   -H "X-API-KEY: YOUR_API_KEY"
 ```
 
-Use the transaction UID from your [transaction list](/transactions/viewing)—for example `trx_43a2b75e-5c59-429e-872a-2a54c7b17e34`.
+Use the transaction `id` from your [transaction list](/transactions/viewing), a UUID such as `43a2b75e-5c59-429e-872a-2a54c7b17e34`. For a payout sent with an API key, take it from `GET /v1/customers/payouts`.
 
 ## Response
 

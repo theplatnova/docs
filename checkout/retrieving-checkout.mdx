@@ -13,11 +13,20 @@ curl 'https://api.platnova.com/v1/checkout/3e584f08-6a55-4b15-a97f-364a7d21071e'
 
 | `status` | Meaning |
 |---|---|
-| `pending` | Not paid yet. A checkout never reports "failed" or "expired": an abandoned checkout stays `pending` until it disappears after 7 days. |
-| `success` | Paid. `paid_at` and `payment_reference` are set. |
+| `pending` | Not paid yet. A checkout never reports "failed": an abandoned checkout stays `pending` for its 7 days. |
+| `success` | Paid. `paid_at`, `payment_reference`, `payment_method` (the method the payer used) and `paid_amount` (what the payer sent) are set. |
+| `expired` | More than 7 days old and never paid. Only `id` and `status` are filled in. |
+
+## After 7 days
+
+A checkout's full details are kept for **7 days**. After that this call answers from what was recorded:
+
+- **Paid**: `status: "success"` with `id`, `amount`, `currency`, `paid_at`, `payment_reference`, `payment_method` and `paid_amount`. Here `amount` is what you were credited (`paid_amount` less the fee), not the amount you asked for. The other fields (`email`, `url`, `partner_reference` and so on) are empty.
+- **Never paid, but the payer started a payment**: `status: "expired"`.
+- **Nothing was ever recorded** (or the id is wrong): `404 checkout not found`.
 
 <Warning>
-**Do not fulfil an order from this call alone.** It returns no paid amount or payment method, and it answers `404 checkout not found` once the checkout is more than **7 days** old, paid or not. Before you ship, confirm the payment with [`POST /v1/payments/verify`](/payments/verification), which works for good and returns the amount and method.
+**Do not fulfil an order from this call alone.** Anyone with the checkout id can read it, and it does not tell you what you were credited. Before you ship, confirm the payment with [`POST /v1/payments/verify`](/payments/verification), which works for good and returns the amount, fee and method.
 </Warning>
 
 ## Example response (paid)
@@ -31,6 +40,8 @@ curl 'https://api.platnova.com/v1/checkout/3e584f08-6a55-4b15-a97f-364a7d21071e'
     "status": "success",
     "paid_at": "2026-10-27T16:02:11Z",
     "payment_reference": "the payment's transaction reference",
+    "payment_method": "card",
+    "paid_amount": 25375,
     "amount": 25000,
     "currency": "ngn",
     "email": "ada@example.com",
@@ -50,4 +61,4 @@ curl 'https://api.platnova.com/v1/checkout/3e584f08-6a55-4b15-a97f-364a7d21071e'
 { "status": false, "data": {}, "error": [], "message": "checkout not found" }
 ```
 
-with HTTP `404`: the id is wrong, or the checkout is more than 7 days old.
+with HTTP `404`: the id is wrong, or the checkout is more than 7 days old and no payment was ever started on it.

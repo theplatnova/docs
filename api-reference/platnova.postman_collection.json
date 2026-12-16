@@ -880,7 +880,7 @@
             "description": "Create a shareable payment link",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Invoice #1001\",\n  \"description\": \"Payment for services\",\n  \"amount\": 50000,\n  \"currency\": \"NGN\",\n  \"expires_at\": \"2026-02-28T23:59:59Z\",\n  \"customer\": {\n    \"can_set_price\": false\n  },\n  \"payment\": {\n    \"limit\": 1,\n    \"payment_methods\": [\n      {\n        \"id\": \"bank_transfer\",\n        \"value\": \"058\"\n      }\n    ]\n  }\n}",
+              "raw": "{\n  \"title\": \"Invoice #1001\",\n  \"description\": \"Payment for services\",\n  \"amount\": 50000,\n  \"currency\": \"NGN\",\n  \"expires_at\": \"2027-06-30T23:59:59Z\",\n  \"customer\": {\n    \"can_set_price\": false\n  },\n  \"payment\": {\n    \"limit\": 1,\n    \"payment_methods\": [\n      {\n        \"id\": \"bank_transfer\",\n        \"value\": \"9b2f6a10-3c4d-4e5f-8a7b-1c2d3e4f5a6b\"\n      },\n      {\n        \"id\": \"card\"\n      }\n    ]\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -950,67 +950,6 @@
       "name": "Invoice",
       "item": [
         {
-          "name": "Create invoice",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "X-API-Key",
-                "value": "{{apiKey}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/v1/invoices",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "v1",
-                "invoices"
-              ],
-              "variable": []
-            },
-            "description": "",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"customer@example.com\",\n  \"note\": \"Thank you for your business\",\n  \"items\": [\n    {\n      \"name\": \"Consulting\",\n      \"unit_price\": 150,\n      \"quantity\": 2,\n      \"currency\": \"NGN\",\n      \"total\": 300\n    },\n    {\n      \"name\": \"Setup fee\",\n      \"unit_price\": 50,\n      \"quantity\": 1,\n      \"currency\": \"NGN\",\n      \"total\": 50\n    }\n  ],\n  \"charges\": {\n    \"discount\": {\n      \"amount\": \"0\",\n      \"type\": \"flat\",\n      \"enabled\": false\n    },\n    \"tax\": {\n      \"amount\": \"7.5\",\n      \"type\": \"percentage\",\n      \"enabled\": true\n    },\n    \"fee\": {\n      \"amount\": \"0\",\n      \"type\": \"flat\",\n      \"enabled\": false\n    },\n    \"shipping\": {\n      \"amount\": \"0\",\n      \"type\": \"flat\",\n      \"enabled\": false\n    }\n  },\n  \"payment_schedule\": {\n    \"type\": \"one_time\",\n    \"due_date\": \"2026-02-15T23:59:59Z\",\n    \"send_date\": \"2026-01-30T00:00:00Z\",\n    \"payment_methods\": [\n      {\n        \"id\": \"bank_transfer\",\n        \"value\": \"058\"\n      }\n    ],\n    \"reminders\": true,\n    \"reminder_timing\": {\n      \"type\": \"before_due_date\",\n      \"days\": 3\n    }\n  }\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "List invoices",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "X-API-Key",
-                "value": "{{apiKey}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/v1/invoices",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "v1",
-                "invoices"
-              ],
-              "variable": []
-            },
-            "description": ""
-          }
-        },
-        {
           "name": "Get invoice by number",
           "request": {
             "method": "GET",
@@ -1039,50 +978,6 @@
               ]
             },
             "description": ""
-          }
-        },
-        {
-          "name": "Update invoice status",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "X-API-Key",
-                "value": "{{apiKey}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/v1/invoices/:uid/status",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "v1",
-                "invoices",
-                ":uid",
-                "status"
-              ],
-              "variable": [
-                {
-                  "key": "uid",
-                  "value": ""
-                }
-              ]
-            },
-            "description": "",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"status\": \"paid\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
           }
         }
       ]

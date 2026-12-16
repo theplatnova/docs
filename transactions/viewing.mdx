@@ -3,7 +3,7 @@ title: "Viewing Transactions"
 slug: "transactions/viewing"
 ---
 
-Call `GET /v1/transactions` to list transactions. Use query params to page, sort, narrow by customer, or export.
+Call `GET /v1/transactions` to list your business's transactions. Use query params to page, sort, filter, or export.
 
 ## Basic request
 
@@ -12,31 +12,70 @@ curl -X GET "https://api.platnova.com/v1/transactions" \
   -H "X-API-KEY: YOUR_API_KEY"
 ```
 
+## Payouts sent with your API key
+
+Payouts you send with `POST /v1/payments/send` and your API key are **not** in `GET /v1/transactions`, and neither are their reversals. Find them here instead:
+
+- `GET /v1/customers/payouts` lists them. It takes the same `page`, `size`, `sort`, `filters` and `export` as `GET /v1/transactions`. See [List API payouts](/api-reference/transactions/payouts).
+- `GET /v1/transactions/{id}` returns one by its `id`. See [Get transaction](/api-reference/transactions/get).
+- [Verify Payment](/payments/verification) finds one by its `transaction_ref` or your own `reference`.
+
+## One customer's transactions
+
+`GET /v1/transactions` takes no customer. Sending `customer_id` or `customer_reference` is refused with `400` and `data.code` `customer_transactions_elsewhere`. For one customer, call `GET /v1/customers/{customer_id}/transactions`.
+
 ## Pagination
 
 Results are paginated. Use:
 
-- **page** — Page number (0-based). Default `0`.
-- **size** — Items per page. Default `20`.
+- **page**: page number, from `0`. Default `0`.
+- **size**: items per page. Default `10`, at most `100`. A larger `size` is ignored and you get 10.
 
 Example: `?page=0&size=50`
 
-## Filtering and sorting
+## Sorting
 
-- **customer_id** — Restrict to one customer (UUID).
-- **sort** — Sort field and direction (e.g. newest first).
-- **filters** — Filter expression for type, status, date range, etc. See the [List transactions](/api-reference/transactions/list) reference for the exact filter format.
+- **sort**: `-created_at` for newest first (the default), or `created_at` for oldest first.
+
+## Filtering
+
+**filters** is a JSON array of conditions, each `[field, operator, value]`. All of them must match. URL-encode it.
+
+| Field | Value |
+|---|---|
+| `transactions.created_at` | A date, `YYYY-MM-DD`, or an RFC 3339 time such as `2026-11-01T00:00:00+01:00` |
+| `transactions.amount` | A number, in the wallet's currency |
+| `transactions.status` | A status number, below |
+| `transactions.type` | A type number, for example `6` for `send_payment` |
+| `transactions.ref` | Platnova's reference |
+| `transactions.uid` | The transaction `id` |
+
+Operators: `=`, `<`, `<=`, `>`, `>=`, `IN` (the value is an array), and `LIKE` or `ILIKE` (both match part of the text, ignoring case). Any other operator is ignored.
+
+Status numbers: `1` pending, `2` success, `3` failed, `4` cancelled, `5` partially_completed, `6` processing, `7` pending_approval, `8` reversed, `9` under_review.
+
+Successful transactions since 1 November 2026:
+
+```bash
+curl -G "https://api.platnova.com/v1/transactions" \
+  -H "X-API-KEY: YOUR_API_KEY" \
+  --data-urlencode 'filters=[["transactions.created_at",">=","2026-11-01T00:00:00Z"],["transactions.status","=",2]]'
+```
+
+<Warning>
+Always send dates as `YYYY-MM-DD` or RFC 3339. Another format, such as `01/11/2026`, is not refused for an API key, and it can be read as a different day (here 11 January). A condition on a field not in the table above is ignored without an error, so you get every transaction.
+</Warning>
 
 ## Export
 
-Pass the **export** query parameter to get results as CSV instead of JSON.
+Pass `export` with any value (for example `?export=true`) to get every matching transaction, not one page, as a CSV file. The CSV is base64-encoded in `data`, inside the usual JSON response. Decode it to get the file.
 
 ## Response shape
 
 The response wraps everything in `data`:
 
-- **data.items** — Array of transactions (id, ref, amount, fee, type, status, entry, message, created_at, plus wallet and payment_transfer when relevant).
-- **data.page**, **data.size**, **data.max_page**, **data.total_pages**, **data.total**, **data.last**, **data.first**, **data.visible** — Pagination info.
+- **data.items**: array of transactions. Each has `id`, `ref`, `amount`, `fee`, `type`, `status`, `entry`, `message`, `flagged` and `created_at`, plus `wallet`, `wallet_event` and `payment_transfer` when relevant. Payouts also carry `charges` (fee, VAT and stamp duty) and, when stamp duty was charged, `stamp_duty_transaction_id`: the `id` of the separate `stamp_duty` transaction.
+- **data.page**, **data.size**, **data.max_page**, **data.total_pages**, **data.total**, **data.last**, **data.first**, **data.visible**: pagination info.
 
 Example:
 
@@ -46,27 +85,28 @@ Example:
   "data": {
     "items": [
       {
-        "id": "trx_43a2b75e-5c59-429e-872a-2a54c7b17e34",
+        "id": "43a2b75e-5c59-429e-872a-2a54c7b17e34",
         "ref": "UTR_7HeRoy4CRl6hcOOqAzwAeo0WLLMMbt",
-        "amount": "100.50",
-        "fee": "10.00",
-        "type": "transfer",
+        "amount": "5000.00",
+        "fee": "10.75",
+        "type": "send_payment",
         "status": "success",
         "entry": "debit",
-        "message": "Bank transfer to John Doe",
-        "created_at": "2026-01-30T14:22:00Z",
+        "message": "Transfer to Jane Smith",
+        "flagged": false,
+        "created_at": "2026-11-03T09:15:02Z",
         "wallet": {},
         "payment_transfer": {}
       }
     ],
     "page": 0,
-    "size": 20,
-    "max_page": 5,
-    "total_pages": 6,
+    "size": 10,
+    "max_page": 11,
+    "total_pages": 12,
     "total": 112,
     "last": false,
     "first": true,
-    "visible": 20
+    "visible": 10
   },
   "error": [],
   "message": "operation was successful"
@@ -75,5 +115,5 @@ Example:
 
 ## Next
 
-- [Generate a receipt](/api-reference/transactions/receipt) for a transaction by ID.
+- [Generate a receipt](/api-reference/transactions/receipt) for a transaction by `id`.
 - [List transactions](/api-reference/transactions/list) in the API reference for full request/response details.

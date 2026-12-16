@@ -17,12 +17,12 @@ How the money goes back depends on how the payer paid, which is the checkout's p
 
 | Payment method | How the refund reaches the payer |
 |---|---|
-| `card`, `apple_pay`, `google_pay` | Back to the original card, through the provider that took the payment. |
-| `bank_transfer`, `bank_account`, `ussd`, `opay` | An NGN bank transfer to the account the payment came from. If we did not receive that account's details with the payment, you supply a `destination` account in the request. |
-| `crypto`, `tag_transfer`, `mobile_money` | **Not supported yet.** |
+| `card`, `apple_pay`, `google_pay` | Back to the original card, through the provider that took the payment. Not supported when the payer paid in a currency other than the checkout's, or when the processor that took it can't refund through us (this affects some Apple Pay payments in USD, EUR, GBP and CAD). |
+| `bank_transfer`, `bank_account`, `ussd`, `opay` | An NGN bank transfer to the account the payment came from. If we did not receive that account's details with the payment, you supply a `destination` account in the request. **NGN checkouts only**: a checkout in any other currency paid by one of these methods (for example, a GBP, EUR or CAD checkout paid with `bank_account`) can't be refunded through the API. |
+| `crypto`, `tag_transfer`, `mobile_money`, `foreign_bank_transfer` | **Not supported yet.** |
 
 <Warning>
-Crypto, Nova Tag (`tag_transfer`) and mobile money payments cannot be refunded through the API yet. A refund request for one of these is rejected with `422 refund_method_unsupported` and nothing is debited. Refund these payers yourself for now, for example with [Send payment](/payments/sending-payments).
+A refund the API can't make is rejected with `422 refund_method_unsupported` and nothing is debited. That covers crypto, Nova Tag (`tag_transfer`), mobile money and `foreign_bank_transfer` payments, and the card and bank cases above. Refund these payers yourself for now, for example with [Send payment](/payments/sending-payments).
 </Warning>
 
 ## How much you can refund
@@ -257,7 +257,10 @@ A refund request that cannot be made returns `status: false` with a machine-read
 | 422 | `checkout_not_paid` | The checkout exists but has no settled payment to refund. |
 | 422 | `amount_exceeds_refundable` | `amount` is more than is left to refund. `data.refundable` says how much is left. |
 | 422 | `nothing_to_refund` | The checkout has already been refunded in full. |
-| 422 | `refund_method_unsupported` | The payment was made by crypto, Nova Tag or mobile money, which cannot be refunded through the API yet. |
+| 422 | `refund_method_unsupported` | The payment can't be refunded through the API: see [Which payments can be refunded](#which-payments-can-be-refunded). `message` says why. |
+| 422 | `refund_lines_unavailable` | You sent `lines`, but the checkout was created without `line_items`. Refund by `amount` instead. |
+| 422 | `refund_line_invalid` | A line is wrong: an unknown `partner_line_reference`, a line named twice, an amount of zero or less, or lines that don't add up to `amount`. `message` says which. |
+| 422 | `line_amount_exceeds_refundable` | A line's amount is more than is left to refund on that line. `data.partner_line_reference` and `data.refundable` say which line and how much is left. |
 | 422 | `refund_destination_required` | A bank-transfer refund needs a `destination` because we do not have the account the payment came from. |
 | 422 | `refund_destination_invalid` | The bank could not confirm the `destination` account, or a field the transfer needs is missing. `message` says which. |
 | 422 | `approver_required` | A team member who cannot approve payments refunded to a `destination` without naming an `approver`. |

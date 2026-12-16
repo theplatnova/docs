@@ -30,9 +30,74 @@ curl https://api.platnova.com/v1/wallets \
 
 ## Sandbox
 
-<Note>
-The sandbox is being brought up to date with live. Until this note is removed, some newer endpoints may answer `404` there, including payment verification and checkout refunds. Ask [support@platnova.com](mailto:support@platnova.com) for sandbox keys; test cards and simulated bank-transfer payments will be listed here when they are available.
-</Note>
+### Getting a sandbox key
+
+Sign up at [sandbox.business.platnova.com](https://sandbox.business.platnova.com) with your email, a password and your business name, then enter the 6-digit code we email you (it lasts 15 minutes). Your sandbox business is active straight away, and your first API key is shown once, when sign-up finishes. Sandbox keys start with `pk_test_`; live keys start with `pk_live_`. A sandbox key sent to live, or a live key sent to the sandbox, is refused with `401` and `data.code` `sandbox_key_on_live` or `live_key_on_sandbox`.
+
+`GET https://sandbox.api.platnova.co/v1/sandbox` (no key needed) returns what the sandbox offers: starting funds, faucet limits and the test values below.
+
+### Test money
+
+A new sandbox business starts with **NGN 5,000,000** and **USD 10,000**. To add more, use **Test tools → Add test money** in the sandbox dashboard, or:
+
+```bash
+curl -X POST https://sandbox.api.platnova.co/v1/sandbox/faucet \
+  -H "X-API-Key: YOUR_SANDBOX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"currency": "NGN", "amount": 1000000}'
+```
+
+The faucet funds NGN and USD wallets, up to the starting amount per currency per UTC day, and at most 10 times a day.
+
+### Simulating a payment into a virtual account
+
+The sandbox issues virtual accounts without a bank, so nobody can send real money to them. Simulate a bank transfer instead, with **Test tools → Simulate a deposit** in the sandbox dashboard, or:
+
+```bash
+curl -X POST https://sandbox.api.platnova.co/v1/sandbox/simulate/deposit \
+  -H "X-API-Key: YOUR_SANDBOX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"account_number": "0123456789", "amount": 5000, "sender_name": "ADA OBI"}'
+```
+
+- `account_number` can be one of your business's own virtual accounts, an account you opened for one of your customers, or a one-time (checkout or dynamic) account. Send `account_reference` too when the number belongs to a one-time account.
+- `amount` is in the account's currency, up to 100,000,000.
+- The deposit goes through the same path as a live one: the fee is taken, the transaction is recorded, the money goes where a live payment would (see [Where the money goes](/virtual-accounts/receiving-payments#where-the-money-goes)) and `account.funded` is sent to your webhook.
+
+No BVN is needed to open a customer's virtual account in the sandbox. A [dynamic account](/virtual-accounts/dynamic-accounts) still needs an 11-digit `id_number` (BVN or NIN), as in live; any 11 digits work in the sandbox.
+
+### Settling a checkout charge
+
+A checkout charge (card, USSD, OPay, pay with bank, mobile money) opened in the sandbox waits for you to settle it. Use **Test tools → Settle a checkout charge**, or send the charge's `reference`:
+
+```bash
+curl -X POST https://sandbox.api.platnova.co/v1/sandbox/simulate/checkout-charge \
+  -H "X-API-Key: YOUR_SANDBOX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"reference": "CHARGE_REFERENCE", "outcome": "success"}'
+```
+
+`outcome` is `success` (the default) or `failed`. A successful charge settles the checkout and sends `checkout.paid`.
+
+### Test payouts
+
+Payouts in the sandbox reach no bank. Their outcome is chosen by the cents of the amount:
+
+| Amount ends in | Outcome | Webhook |
+|---|---|---|
+| `.01` | Fails after about 5 seconds and is refunded | `transfer.failed` |
+| `.02` | Stays pending for 2 minutes, then succeeds | `transfer.success` |
+| anything else | Succeeds after about 5 seconds | `transfer.success` |
+
+For NGN, `GET /v1/banks/NG` lists the test banks, and account verification answers from a test directory: any 10-digit account number at a listed bank resolves to `Sandbox Account` and its last four digits, and `0000000000` is not found.
+
+### Test bills
+
+Bill purchases in the sandbox are chosen by the last four digits of the customer ID: `0000` fails validation, `2222` is refused and refunded, `3333` stays pending and succeeds about two minutes later, and anything else succeeds.
+
+### Limits
+
+Simulators allow 120 calls an hour per business. Sandbox webhooks are delivered exactly as in live, so the same handler works in both.
 
 ## Moving to live
 
@@ -44,10 +109,10 @@ Create checkouts, handle `checkout.paid`, verify payments and test refunds.
 Complete business verification and pay the verification fee. See [Going live](/going-live).
 </Step>
 <Step title="Switch keys and URL">
-Create a live API key in the dashboard, point your integration at `https://api.platnova.com`, and register your live webhook endpoint.
+Turn on live API access and create a live API key under **Settings → Developers** (see [Going live](/going-live)), point your integration at `https://api.platnova.com`, and register your live webhook endpoint.
 </Step>
 </Steps>
 
 ## Webhooks
 
-Both environments send webhooks. Register a separate endpoint (and keep a separate secret) for each: in the sandbox dashboard ([sandbox.business.platnova.com](https://sandbox.business.platnova.com)) under **Developers → Webhooks**, and in the live dashboard under **Settings → Developers → Manage Webhooks**. See [Where to manage webhooks](/webhooks/overview#where-to-manage-webhooks).
+Both environments send webhooks. Register a separate endpoint (and keep a separate secret) for each: in the sandbox dashboard ([sandbox.business.platnova.com](https://sandbox.business.platnova.com)) under **Developers → Webhooks**, and in the live dashboard under **Settings → Developers → Webhooks** ([business.platnova.com/settings/webhooks](https://business.platnova.com/settings/webhooks)). Give the endpoint's final URL: redirects are not followed, and a URL that answers with a redirect is refused when you add it. See [Where to manage webhooks](/webhooks/overview#where-to-manage-webhooks).

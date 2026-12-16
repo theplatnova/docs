@@ -3,44 +3,38 @@ title: "Invoice Management"
 slug: "invoices/management"
 ---
 
-You can view an invoice by its number, list all invoices with pagination and filters, and update an invoice’s status (e.g. mark it paid or cancel it). The invoice number is what you share with the customer; the invoice **uid** is what you use for the status update.
+You manage invoices in the dashboard: list them, open one, email it to the customer again, and mark it paid or cancelled. These actions need a signed-in team member; the `/v1/invoices` routes refuse an API key with `403` "permission denied". The only invoice call that works without the dashboard is viewing an invoice by its number.
 
 ## View an invoice by number
 
-Anyone with the invoice number can load the invoice (e.g. for a “view/pay” page). No auth required for the customer; you may expose this endpoint behind your own UX.
+Anyone with the invoice number can load the invoice. No authentication is needed; this is what the customer's invoice page uses.
 
 ```bash
-curl -X GET "https://api.platnova.com/v1/invoices/view/INV20260130001"
+curl -X GET "https://api.platnova.com/v1/invoices/view/INVA1B2C3D4E5"
 ```
 
-Replace `INV20260130001` with the **invoice_number** from the create response. The response **data** includes the invoice (id, invoice_number, items, subtotal, total, charges, note, status, payment_schedule, created_at) and, when relevant, **payment_details** (e.g. account_name, account_number, bank_name, currency, swift_code) so the customer can pay by transfer.
+Replace `INVA1B2C3D4E5` with the invoice's **invoice_number**. The response **data** is the invoice (id, invoice_number, items, subtotal, total, charges, note, status, payment_schedule, created_at) and **payment_details**: a list with, for each payment method on the invoice, the bank account details (account_name, account_number, bank_name, currency and, where they apply, swift_code and routing numbers) or your Nova Tag. An unknown number answers `400`.
 
-## List invoices
+The answer is cached for up to 10 minutes, so a status you just changed can take that long to show here.
 
-To list your entity’s invoices with pagination and optional filters:
+## Mark an invoice paid or cancelled
 
-```bash
-curl -X GET "https://api.platnova.com/v1/invoices?page=0&size=20" \
-  -H "X-API-KEY: YOUR_API_KEY"
-```
+A payment into your account does not change an invoice's status. When you see the payment in your [transactions](/transactions/viewing), mark the invoice paid in the dashboard. You can also cancel an invoice you no longer want paid.
 
-Use **page**, **size**, **sort**, and **filters** as needed. The response is a standard paginated list: **data.items**, **data.page**, **data.size**, **data.total**, etc. Each item has the same shape as a single invoice (id, invoice_number, items, subtotal, total, status, payment_schedule, created_at, etc.).
+| From | Can become |
+|---|---|
+| `pending` | `paid`, `cancelled` |
+| `overdue` | `paid`, `cancelled` |
+| `paid`, `cancelled` | Nothing: these are final. |
 
-## Update invoice status
+You can't set `pending` or `overdue` yourself. A change the table doesn't allow is refused with `422` and `data.code` `invalid_status_transition`. If someone else changed the invoice while you were updating it (or it became `overdue`), the change is refused with `409` and `data.code` `invoice_status_changed`: refresh and try again.
 
-To change an invoice’s status (e.g. mark paid or cancel), use the invoice **uid** (the **id** from create or list), not the invoice number:
+## Send an invoice again
 
-```bash
-curl -X PATCH "https://api.platnova.com/v1/invoices/inv_43a2b75e5c59429e872a/status" \
-  -H "X-API-KEY: YOUR_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{ "status": "paid" }'
-```
-
-Allowed **status** values are **pending**, **paid**, and **cancelled**. Use this when you record payment outside the platform or when you cancel an invoice. If payments are recorded automatically when the customer pays, status may be updated for you.
+From the dashboard you can email an open (`pending` or `overdue`) invoice to the customer again. You can do this once every 10 minutes per invoice. A paid or cancelled invoice can't be sent again (`409`, `data.code` `invoice_closed`), and a send inside the 10 minutes is refused with `429`, `data.code` `resend_too_soon` and a `Retry-After` header.
 
 ## Tracking payments
 
-Invoice payments show up in your [transactions](/transactions/viewing). List transactions and filter (e.g. by type or reference) to see which payments correspond to which invoices. You can also use the invoice **id** or invoice_number in your own records to match payments to invoices.
+Invoice payments show up in your [transactions](/transactions/viewing) as deposits into the account the invoice names. Match them to invoices by amount and payer, and keep the invoice number in your own records.
 
-For full request/response details, see the [Get invoice by number](/api-reference/invoices/get), [List invoices](/api-reference/invoices/list), and [Update invoice status](/api-reference/invoices/update-status) API reference.
+For the view call's full response, see the [Get invoice by number](/api-reference/invoices/get) API reference.
