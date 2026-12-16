@@ -3,11 +3,11 @@ title: "Overview"
 slug: "payments/overview"
 ---
 
-The Payments API allows you to send money transfers to bank accounts, wallets, mobile money, cards, and other destinations; verify payment status; and manage payment operations. Payments can be sent domestically and internationally with support for multiple currencies and payment methods.
+The Payments API allows you to send money transfers to bank accounts, mobile money, Platnova tags, crypto addresses, and other destinations; verify payment status; and manage payment operations. Payments can be sent domestically and internationally with support for multiple currencies and payment methods.
 
 ## What Are Payments?
 
-Payments are money transfers sent from your business wallet to external recipients—including bank accounts, wallets (tag transfer), mobile money, cards, Revolut, PayPal, Cash App, Zelle, and other supported methods. You can verify the status of payments in real-time.
+Payments are money transfers sent from your business wallet to external recipients—including bank accounts, Platnova wallets (tag transfer), mobile money, crypto addresses, Revolut, PayPal, Cash App and Zelle. You can verify the status of payments in real-time.
 
 
 ### Payment Verification
@@ -20,7 +20,7 @@ Send payments in multiple currencies. Currency conversion is handled automatical
 
 ### Payment Methods
 
-Support for multiple payment methods including bank transfer, card, mobile money, tag transfer (wallet-to-wallet), DeFi, Revolut, PayPal, Cash App, and Zelle. The method and recipient details (`info`) depend on the chosen `payment_method`.
+Support for multiple payment methods including bank transfer, mobile money, tag transfer (wallet-to-wallet), crypto, Revolut, PayPal, Cash App, and Zelle. The recipient details (`info`) depend on the currency and the chosen `payment_method`.
 
 ## Payment Lifecycle
 
@@ -34,7 +34,7 @@ Payments are processed asynchronously. The initial response indicates that the p
 
 ### Payment Verification
 
-Use the payment reference to check the status of a payment. Status can be "processing", "success", or "failed".
+Use the payment reference to check the status of a payment. Only `success` means paid. `failed`, `cancelled` and `reversed` mean not paid, with the money back in your wallet. `pending`, `processing`, `pending_approval` and `under_review` are not final yet. See [Payment status](/payments/sending-payments#payment-status).
 
 ## Payment Information
 
@@ -48,21 +48,18 @@ Each payment includes:
 
 ## Supported Payment Methods
 
-Payments support multiple methods; required fields in `info` depend on the method:
+Payments support multiple methods; required fields in `info` depend on the currency and the method:
 
-- **bank_transfer** – Bank transfers (NGN, USD, and other currencies); ACH, RTP, wire for USD
-- **card** – Card payments
-- **mobile_money** – Mobile money (e.g. Ghana)
-- **tag_transfer** – Wallet-to-wallet transfer (use `tag_id` in `info`)
-- **wallet** – Wallet payments
-- **defi** – DeFi payments
+- **bank_transfer** – Bank transfers (NGN, GHS, USD, GBP, EUR and other currencies); wire for USD, Faster Payments or SWIFT for GBP
+- **mobile_money** – Mobile money (GHS, KES, UGX, TZS, RWF)
+- **tag_transfer** – Transfer to another Platnova wallet (use `tag_id` in `info`)
+- **crypto** – Crypto to a wallet address
 - **revolut** – Revolut transfers
 - **paypal** – PayPal
-- **ussd** – USSD
-- **cashapp** – Cash App
-- **zelle** – Zelle
+- **cashapp** – Cash App (USD)
+- **zelle** – Zelle (USD)
 
-Availability varies by currency and region. Use the [Send Payment](/api-reference/payments/send) endpoint with the appropriate `payment_method` and `info` payload.
+Availability varies by currency: see [Payment methods](/payments/sending-payments#payment-methods). Use the [Send Payment](/api-reference/payments/send) endpoint with the appropriate `payment_method` and `info` payload.
 
 ## Getting Started
 

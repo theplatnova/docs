@@ -5,4 +5,6 @@ openapi: "GET /v1/banks/{country_code}/{bank_code}"
 
 ## Overview
 
-Some countries route transfers by branch as well as bank. Ghana and Kenya do; Nigeria does not. For those countries, pick a branch here and send its `branch_code` in `info.branch_code` on [Send payment](/api-reference/payments/send).
+Ghanaian bank transfers are routed by branch as well as bank; Nigerian ones are not, and Kenya is paid by mobile money only. For a Ghanaian bank transfer, pick a branch here and send its `branch_code` in `info.branch_code` on [Send payment](/api-reference/payments/send).
+
+`bank_code` must be a code from [List banks](/api-reference/banks/list) for the same country. Each branch has `branch_code` and `branch_name`; don't rely on the other fields, which are not always present.
