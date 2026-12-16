@@ -42,7 +42,7 @@ Within your business, one person is one customer. A `customer_id` we don't know 
 | `customer_email` | Yes |
 | `customer_phone` | Yes |
 | `customer_country_code` | Defaults to `NG` for NGN; required otherwise |
-| `customer_date_of_birth` | `YYYY-MM-DD`. Required, **except for NGN when you send `id_number` (BVN)**: the date of birth is then taken from the BVN record |
+| `customer_date_of_birth` | `YYYY-MM-DD`. Required, **except for NGN when you send `id_number` (BVN) and no `nin`**: the date of birth is then taken from the BVN record. With `nin` it is always required, because the NIN is checked against it |
 | `customer_gender` | No. `male` or `female` |
 | `nin` | No, unless the customer has no verified NIN (see [NIN](#nin)). 11 digits |
 
@@ -57,7 +57,7 @@ The customer needs a **NIN verified against NIMC** first: for an NGN account who
 </Info>
 
 - **The customer has a verified NIN:** nothing to send.
-- **Otherwise, send `nin`** (11 digits) in this request. It's checked with the customer's first name, last name and date of birth: those on file, or the `customer_*` details of a customer this request creates. On a match the NIN is recorded and the account opens in the same call. If it doesn't match, nothing is opened and a customer the request would have created isn't created.
+- **Otherwise, send `nin`** (11 digits) in this request. The customer needs a date of birth: `customer_date_of_birth` for a new customer; for an existing customer with none on file the answer is a field error on `date_of_birth` (add it with [Update customer](/api-reference/customers/update) first). It's checked with the customer's first name, last name and date of birth: those on file, or the `customer_*` details of a customer this request creates. On a match the NIN is recorded and the account opens in the same call. If it doesn't match, nothing is opened and a customer the request would have created isn't created.
 - A customer whose NIN is already verified can't be given a different one here (a field error on `nin`). Use [Update customer](/api-reference/customers/update) to replace it.
 - A refusal never uses up your `Idempotency-Key`: once the NIN is fixed, retry with the same key.
 

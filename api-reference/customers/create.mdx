@@ -50,7 +50,7 @@ A customer needs a NIN verified against NIMC before you can open an account for 
 **Rolling out:** `nin` on this request reaches live before 23 December 2026. Until then, send it with [Update customer](/api-reference/customers/update).
 </Info>
 
-- Send `nin` (11 digits), or a `documents[]` entry with `id_type` `nin` and the number in `id_number`. Both are checked the same way. Sending both with different numbers is a field error on `nin`.
+- Send `nin` (11 digits), or a `documents[]` entry with `id_type` `nin` and the number in `id_number`. Both are checked the same way. Sending both with different numbers is a field error on `nin`, and so is a NIN document whose `id_number` isn't 11 digits.
 - The NIN is checked with `first_name`, `last_name` and `date_of_birth` together. On a match the customer is created and the response carries `nin`: `{"status": "verified", "last4": "8901", "checked_at": "…"}`. Only the last four digits are ever returned.
 - If the check refuses, **nothing is created**: no customer, no document, no check. Fix the details and send the request again.
 - Without a NIN the customer is created as before, with no `nin` in the response.
@@ -61,7 +61,7 @@ A customer needs a NIN verified against NIMC before you can open an account for 
 | `422` | `nin_in_use` | The NIN is already verified for another of your customers. Use that customer |
 | `429` | `too_many_nin_attempts` | Too many checks that didn't match today. Nothing was tried |
 | `503` | `try_again` | The registry couldn't be reached. Nothing was created; retry |
-| `422` | — | `nin` isn't 11 digits, or names a different number from the NIN document (`errors.nin`) |
+| `422` | — | `nin` (or a NIN document's `id_number`) isn't 11 digits, or `nin` names a different number from the NIN document (`errors.nin`) |
 
 Examples of each answer are in [NIN verification](/customers/nin-verification#refusals).
 

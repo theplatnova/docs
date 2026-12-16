@@ -68,7 +68,7 @@ Every refusal comes **before** anything is charged or opened, and before an `Ide
 | `422` | `nin_in_use` | This NIN is already verified for another of your customers. One person is one customer. | Use that customer instead |
 | `429` | `too_many_nin_attempts` | Too many checks that didn't match today, for this customer, your business or this NIN. Nothing was tried. | Confirm the details with the customer and try again tomorrow |
 | `503` | `try_again` | We couldn't reach the registry, or couldn't read the customer's check. Nothing was changed or charged. | Retry in a minute |
-| `422` | — | `nin` isn't 11 digits, `nin` and a NIN document name different numbers, or the date of birth is missing. `errors.nin` or `errors.date_of_birth` says which. | Fix the field |
+| `422` | — | `nin` (or a NIN document's number) isn't 11 digits, `nin` and a NIN document name different numbers, a verified customer is sent a different `nin` in an account request (replace it with the PATCH), or the customer has no date of birth. `errors.nin` or `errors.date_of_birth` says which. | Fix the field |
 
 `data.reason` on `nin_unverified`:
 
