@@ -23,7 +23,7 @@ curl -X PUT https://api.platnova.com/v1/cards/{card_id}/freeze \
   -H "X-API-KEY: YOUR_API_KEY"
 ```
 
-The card status will change to "frozen" and all attempts to use it will be declined.
+The card's `status` changes to `inactive` (frozen), all attempts to use it are declined, and you receive the `card.frozen` webhook. Freezing a card that is already frozen succeeds and changes nothing. Only an `active` card can be frozen: a terminated card, or one not issued yet, answers `409` `card_not_active`.
 
 ## Unfreezing Cards
 
@@ -36,7 +36,17 @@ curl -X PUT https://api.platnova.com/v1/cards/{card_id}/unfreeze \
   -H "X-API-KEY: YOUR_API_KEY"
 ```
 
-The card status will change back to "active" and normal usage can resume.
+The card's `status` changes back to `active`, normal usage can resume, and you receive the `card.unfrozen` webhook. Unfreezing an active card succeeds and changes nothing.
+
+### When a card cannot be unfrozen
+
+| `data.code` | Status | Meaning |
+|---|---|---|
+| `card_frozen_by_platnova` | 403 | Platnova froze this card. Contact support. |
+| `card_frozen_by_limit` | 403 | The card's spending limits froze it. An owner or admin of your business can unfreeze it or change its limits in the dashboard. |
+| `business_suspended` | 403 | Your business is locked or restricted, so cards can't be unfrozen. Contact support. |
+| `card_not_frozen` | 409 | The card is terminated or not issued yet. |
+| `card_freeze_changed` | 409 | The card's freeze changed while it was being unfrozen. It is still frozen; try again. |
 
 ## Terminating Cards
 
@@ -47,7 +57,7 @@ curl -X PUT https://api.platnova.com/v1/cards/{card_id}/terminate \
   -H "X-API-KEY: YOUR_API_KEY"
 ```
 
-The card status changes to "cancelled", and you receive the `card.terminated` webhook. If there was a balance, `balance_refund` in the response is `pending` and `card.termination.refund` follows when it lands, usually within a minute. See [Terminate Card](/api-reference/cards/terminate) for the cases where a card cannot be terminated.
+The card's `status` changes to `canceled` (one "l"), and you receive the `card.terminated` webhook. If there was a balance, `balance_refund` in the response is `pending` and `card.termination.refund` follows when it lands, usually within a minute. See [Terminate Card](/api-reference/cards/terminate) for the cases where a card cannot be terminated.
 
 ## Checking Card Status
 
@@ -60,9 +70,13 @@ curl -X GET https://api.platnova.com/v1/cards/{card_id} \
 
 ### Card Statuses
 
-- **active** - Card is active and can be used
-- **frozen** - Card is frozen and cannot be used
-- **cancelled** - Card has been cancelled permanently
+- **`active`** - Card is active and can be used
+- **`inactive`** - Card is frozen and cannot be used
+- **`canceled`** - Card has been terminated permanently. Note the spelling, with one "l".
+- **`pending_kyc`** - The card issuer is still checking the cardholder's identity
+- **`kyc_failed`** - The card issuer could not verify the cardholder; the card was not issued
+
+A card still being issued (`processing`) is not returned by Get Card or List Cards until you receive the `card.created` webhook.
 
 ## Card Information
 
