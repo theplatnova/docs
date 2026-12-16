@@ -5,4 +5,4 @@ openapi: "GET /v1/cards"
 
 ## Overview
 
-Retrieve a list of all cards belonging to a specific customer. This endpoint returns cards with their basic information, balance, and recent events.
+Retrieve a list of all cards belonging to a specific customer. Send `customer_id` (or `customer_reference`): without it the answer is your business's own team cards, not your customers'. Each card has its basic information, balance and status; use [Get Card Events](/api-reference/cards/events) for its activity. Cards still being issued aren't listed.

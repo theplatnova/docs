@@ -800,7 +800,7 @@
     "/v1/virtual-accounts/create": {
       "post": {
         "summary": "Create virtual account (customer)",
-        "description": "Open a virtual bank account for one of your customers.\n\n**Name the customer** with `customer_id` or `customer_reference` (one of the two, not both). `customer_id` may be our customer id or your own id for the customer; `customer_reference` is your own id by its explicit name. If none of your customers has your id yet, send the customer's details (`customer_*` fields) and the customer is created with your id as their `reference`. A customer that already exists needs no details.\n\n**Required for a new customer:** `customer_name` (or `customer_first_name` + `customer_last_name`), `customer_email`, `customer_phone`, `customer_country_code` (defaults to `NG` for NGN) and `customer_date_of_birth`. The date of birth is not needed for NGN when you send `id_number` (BVN): it is taken from the BVN record. `customer_gender` is optional.\n\n**NGN:** in live, `id_number` (BVN) is required unless the customer already has a BVN on file, and it is verified before the account is opened.\n\n**USD:** set a default USD settlement wallet in your dashboard; any account fee is charged to it. The customer needs an address and identity documents on file, so create USD customers with Create Customer first: a customer created from `customer_*` fields has neither.\n\n**`reference`** (optional) opens an account for one loan or order. A customer can hold one account per reference, and repeating the request returns the same account. Without `reference`, a customer has one account per bank.\n\n**Your customer id is the customer.** Within your business a customer is identified by your `customer_id`, not by email, phone or BVN: a `customer_id` we don't know yet creates a new customer even when another of your customers has the same email. Our customer id keeps working as before. **`reference` is the idempotency key**: the same `reference` answers the same account; a new one opens another account for the same customer.\n\n**`provider`** (optional) chooses who opens the account: `bridge` for USD, or a naira bank. Leave it out and nothing changes: the account opens at your default for the currency. A customer holds at most one account per provider per currency. Each entry in `accounts` now names its `provider` and its `status`: `active` (it has its number) or `pending` (the bank is still opening it; `account.issued` or `account.rejected` follows by webhook).",
+        "description": "Open a virtual bank account for one of your customers.\n\n**Name the customer** with `customer_id` or `customer_reference` (one of the two, not both). `customer_id` may be our customer id or your own id for the customer; `customer_reference` is your own id by its explicit name. If none of your customers has your id yet, send the customer's details (`customer_*` fields) and the customer is created with your id as their `reference`. A customer that already exists needs no details.\n\n**Required for a new customer:** `customer_name` (or `customer_first_name` + `customer_last_name`), `customer_email`, `customer_phone`, `customer_country_code` (defaults to `NG` for NGN) and `customer_date_of_birth`. The date of birth is not needed for NGN when you send `id_number` (BVN): it is taken from the BVN record. `customer_gender` is optional.\n\n**NGN:** in live, `id_number` (BVN) is required unless the customer already has a BVN on file, and it is verified before the account is opened. In the sandbox the BVN is not checked and the account number is made up: no bank is called.\n\n**USD:** set a default USD settlement wallet in your dashboard; any account fee is charged to it. The customer needs an address and identity documents on file, so create USD customers with Create Customer first: a customer created from `customer_*` fields has neither.\n\n**`reference`** (optional) names the account by your own reference. A customer holds one open account per bank, whatever the reference: repeating the request with the same `reference` returns the same account, and a new `reference` for a bank where the customer already has an account answers that account with `\"existing\": true` (the new reference is not kept). To collect per order, use a dynamic account.\n\n**One person is one customer.** A `customer_id` we don't know yet creates a customer under it, unless the person is already your customer (the same BVN, or the same email and phone number): then the request is answered for that existing customer. Our customer id keeps working as before.\n\n**`provider`** (optional) chooses who opens the account: `bridge` for USD, or a naira bank. Leave it out and nothing changes: the account opens at your default for the currency. A customer holds at most one account per provider per currency. Each entry in `accounts` now names its `provider` and its `status`: `active` (it has its number) or `pending` (the bank is still opening it; `account.issued` or `account.rejected` follows by webhook).",
         "operationId": "createUserVirtualAccount",
         "tags": [
           "Virtual Account"
@@ -879,6 +879,10 @@
                         "customer_reference": {
                           "type": "string",
                           "description": "Your own id for the customer, when set."
+                        },
+                        "existing": {
+                          "type": "boolean",
+                          "description": "`true` when every account answered is one the customer already held at the bank asked for: nothing was opened or charged, and a new `reference` you sent was not kept. Absent otherwise."
                         },
                         "reference": {
                           "type": "string",
@@ -1249,7 +1253,7 @@
             }
           },
           "422": {
-            "description": "Validation failed; nothing was created. For a new customer, each missing detail is listed by field. A detail in the wrong format is listed under the matching Create Customer field name (`date_of_birth`, `country_code`, `gender`)",
+            "description": "Validation failed; nothing was created. For a new customer, each missing detail is listed by field. A detail in the wrong format is listed under the matching Create Customer field name (`date_of_birth`, `country_code`, `gender`). `nin_required` / `nin_unverified` (Nigerian customers, NGN, when NIN verification is in force): the customer needs a verified NIN first; add it with `PATCH /v1/customers/{id}` and `nin`, then retry",
             "content": {
               "application/json": {
                 "schema": {
@@ -1646,16 +1650,16 @@
                   "data": {
                     "account_name": "PLATNOVA TECHNOLOGIES LTD/PLATNOVA ",
                     "account_no": "9000043059",
-                    "amount": 200,
+                    "amount": 15000,
                     "currency": "ngn",
-                    "bank_name": "BEAMER (GABSYN) MICROFINANCE BANK",
+                    "bank_name": "Nombank MFB",
                     "reference": "BDEPSTbdpLERjSmvg2XbF9iTA0bXxrX8E88BOI",
-                    "email": "emmrysjonathan@gmail.com",
-                    "expires_at": "2026-03-19T23:13:03.140476016Z",
+                    "email": "ada@example.com",
+                    "expires_at": "2026-11-03T11:15:00Z",
                     "payment_session_id": "",
                     "usage": "integration",
-                    "created_at": "2026-03-19T22:53:03.140476016Z",
-                    "customer_id": "aad8aff0-00db-48b0-9bb0-9b399c313438",
+                    "created_at": "2026-11-03T10:15:00Z",
+                    "customer_id": "6f1c2b9e-4a7d-4c3e-9b1a-2d5e8f7a6c01",
                     "customer_reference": "CUST-10293",
                     "order_reference": "ORDER-7781"
                   },
@@ -2327,7 +2331,7 @@
     "/v1/cards/create": {
       "post": {
         "summary": "Create card",
-        "description": "Create a virtual card for a customer with optional initial funding.\n\nChoose the card with `card_type` (an `id` from [List card types](/api-reference/cards/types)) or, as before, with `brand`. Leaving `card_type` out keeps today's behaviour.\n\nA customer holds at most `max_active` active virtual cards (3 unless your business has its own limit; `GET /v1/cards/types` returns it). A card counts until it is terminated. Both refusals below happen before anything is charged.",
+        "description": "Create a virtual card for a customer. The card is USD; `currency` names the wallet that pays for it.\n\nCreating a card is asynchronous. The answer has `card_status` `processing` and the new `card_id`. The card can't be read with Get card or List cards until it is issued. Wait for the `card.created` webhook; a card that is not issued sends `card.kyc_failed` or `card.cancelled` instead, and the money is refunded.\n\nChoose the card with `card_type` (an `id` from [List card types](/api-reference/cards/types)) or, as before, with `brand`. Leaving `card_type` out keeps today's behaviour.\n\nThe customer must be active and have an ID document a card can be issued on: a NIN, BVN, passport, driver's licence or voter's card. A NIN also needs the customer's date of birth, and a passport, driver's licence or voter's card needs an image of its front (`front_doc`).\n\nYour wallet is debited `amount` (or the type's minimum, `fee.min_amount` in List card types, when you leave it out) plus the creation fee. A customer holds at most `max_active` active virtual cards (3 unless your business has its own limit; `GET /v1/cards/types` returns it), and one card of the same type or network (for example one Visa card) every 30 days; a terminated card doesn't count. Every refusal below happens before anything is charged.\n\nSend an `Idempotency-Key`, so a retry can't create (and charge for) a second card.",
         "operationId": "createCard",
         "tags": [
           "Card"
@@ -2430,16 +2434,19 @@
                           "type": "string"
                         },
                         "card_status": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "Always `processing`: the card is being issued. Wait for the `card.created` webhook."
                         },
                         "card_brand": {
                           "type": "string"
                         },
                         "card_currency": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "The card's currency: `usd`."
                         },
                         "amount_debited": {
-                          "type": "number"
+                          "type": "number",
+                          "description": "The amount loaded on the card, in the paying wallet's currency. The creation fee is taken on top."
                         },
                         "card_type": {
                           "type": "string",
@@ -2471,10 +2478,11 @@
                     },
                     "card_id": "18ee492a-617c-4878-958a-2ee08dc20ff4",
                     "card_status": "processing",
-                    "card_brand": "mastercard",
-                    "card_currency": "ngn",
-                    "card_type": "mastercard",
-                    "provider": "hostcap"
+                    "card_brand": "visa",
+                    "card_currency": "usd",
+                    "card_type": "visa-global",
+                    "provider": "miden",
+                    "amount_debited": 10
                   },
                   "error": [],
                   "message": "operation was successful"
@@ -2545,7 +2553,7 @@
                 "example": "91"
               }
             },
-            "description": "400 - Card limit",
+            "description": "400 - Refused, nothing charged: for example a second card of the same type or network within 30 days, a `brand` no card type has, a `wallet_id` that isn't yours or is in another currency, an amount outside the limits, insufficient funds, or a customer whose ID details are incomplete for a card",
             "content": {
               "application/json": {
                 "schema": {
@@ -2570,35 +2578,103 @@
                   "status": false,
                   "data": {},
                   "error": [],
-                  "message": "only 1 mastercard card allowed in a month"
+                  "message": "only 1 visa card allowed in a month"
                 }
               }
             }
           },
           "409": {
-            "description": "`card_limit_reached`: the customer already holds the most active virtual cards allowed (`data.max_active`). Nothing was charged",
+            "description": "`card_limit_reached`: the customer already holds the most active virtual cards allowed (`data.max_active`). `customer_documents_processing`: the customer's documents are still being saved; retry the same request, with the same `Idempotency-Key`, after `Retry-After` seconds. Nothing was charged",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 },
-                "example": {
-                  "status": false,
-                  "data": {
-                    "code": "card_limit_reached",
-                    "max_active": 3,
-                    "next_step": "Close a virtual card that is no longer used, then create a new one."
+                "examples": {
+                  "card_limit_reached": {
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "card_limit_reached",
+                        "max_active": 3,
+                        "next_step": "Close a virtual card that is no longer used, then create a new one."
+                      },
+                      "error": [
+                        "card_limit_reached"
+                      ],
+                      "message": "This customer already has 3 active virtual cards, the most allowed. Nothing was charged."
+                    }
                   },
-                  "error": [
-                    "card_limit_reached"
-                  ],
-                  "message": "This customer already has 3 active virtual cards, the most allowed. Nothing was charged."
+                  "customer_documents_processing": {
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "customer_documents_processing"
+                      },
+                      "error": [
+                        "customer_documents_processing"
+                      ],
+                      "message": "This customer's documents are still being saved. Nothing was charged. Try again in a few seconds with the same request."
+                    }
+                  }
                 }
               }
             }
           },
           "422": {
-            "description": "`card_type_unavailable`: the card type isn't listed for your customers, is switched off, or can't be issued right now. Nothing was charged",
+            "description": "Nothing was charged. `card_type_unavailable`: the card type isn't listed for your customers, is switched off, or can't be issued right now. `issuer_paused`: the card's issuer isn't taking new cards; choose another type, or try again later. `customer_documents_failed`: the customer's documents couldn't be saved; send them again with Update customer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "card_type_unavailable": {
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "card_type_unavailable",
+                        "card_type": "visa-global",
+                        "next_step": "Choose another card."
+                      },
+                      "error": [
+                        "card_type_unavailable"
+                      ],
+                      "message": "This card isn't available right now. Nothing was charged."
+                    }
+                  },
+                  "issuer_paused": {
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "issuer_paused",
+                        "card_type": "mastercard",
+                        "next_step": "Choose another card, or try again later."
+                      },
+                      "error": [
+                        "issuer_paused"
+                      ],
+                      "message": "This card can't be created right now. Nothing was charged."
+                    }
+                  },
+                  "customer_documents_failed": {
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "customer_documents_failed"
+                      },
+                      "error": [
+                        "customer_documents_failed"
+                      ],
+                      "message": "We couldn't save this customer's documents. Send them again with PATCH /v1/customers/:id, then create the card."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`customer_not_active`: the customer is not active. Nothing was charged",
             "content": {
               "application/json": {
                 "schema": {
@@ -2607,14 +2683,12 @@
                 "example": {
                   "status": false,
                   "data": {
-                    "code": "card_type_unavailable",
-                    "card_type": "visa-global",
-                    "next_step": "Choose another card."
+                    "code": "customer_not_active"
                   },
                   "error": [
-                    "card_type_unavailable"
+                    "customer_not_active"
                   ],
-                  "message": "This card isn't available right now. Nothing was charged."
+                  "message": "This customer is not active, so their card can't be created or funded. You can still withdraw from it or terminate it."
                 }
               }
             }
@@ -2650,13 +2724,18 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ]
       }
     },
     "/v1/cards": {
       "get": {
         "summary": "List cards",
-        "description": "Retrieve a list of cards, optionally filtered by customer.",
+        "description": "Retrieve a customer's cards. Send `customer_id` (or `customer_reference`): without it the answer is your business's own team cards, not your customers'. Cards still being issued aren't listed.",
         "operationId": "listCards",
         "tags": [
           "Card"
@@ -2697,134 +2776,7 @@
                     "data": {
                       "type": "array",
                       "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "amount": {
-                            "type": "string"
-                          },
-                          "created_at": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "events": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "event_id": {
-                                  "type": "string"
-                                },
-                                "amount": {
-                                  "type": "string"
-                                },
-                                "merchant_name": {
-                                  "type": "string"
-                                },
-                                "created_at": {
-                                  "type": "string",
-                                  "format": "date-time"
-                                },
-                                "description": {
-                                  "type": "string"
-                                },
-                                "type": {
-                                  "type": "string"
-                                },
-                                "currency": {
-                                  "type": "string"
-                                },
-                                "status": {
-                                  "type": "string"
-                                },
-                                "meta": {
-                                  "type": "object"
-                                }
-                              }
-                            }
-                          },
-                          "currency": {
-                            "type": "string"
-                          },
-                          "info": {
-                            "type": "object",
-                            "properties": {
-                              "provider_id": {
-                                "type": "string"
-                              },
-                              "provider": {
-                                "type": "integer"
-                              },
-                              "pan": {
-                                "type": "string"
-                              },
-                              "masked_pan": {
-                                "type": "string"
-                              },
-                              "last4": {
-                                "type": "string"
-                              },
-                              "city": {
-                                "type": "string"
-                              },
-                              "state": {
-                                "type": "string"
-                              },
-                              "address": {
-                                "type": "string"
-                              },
-                              "zip_code": {
-                                "type": "string"
-                              },
-                              "cvv": {
-                                "type": "string"
-                              },
-                              "expiry_month": {
-                                "type": "string"
-                              },
-                              "expiry_year": {
-                                "type": "string"
-                              },
-                              "brand": {
-                                "type": "string"
-                              },
-                              "type": {
-                                "type": "string"
-                              },
-                              "name_on_card": {
-                                "type": "string"
-                              },
-                              "colors": {
-                                "nullable": true
-                              },
-                              "label": {
-                                "type": "string"
-                              },
-                              "control": {
-                                "type": "object",
-                                "properties": {
-                                  "limits": {
-                                    "nullable": true
-                                  },
-                                  "channels": {
-                                    "nullable": true
-                                  }
-                                }
-                              }
-                            }
-                          },
-                          "status": {
-                            "type": "string"
-                          },
-                          "notes": {
-                            "type": "string"
-                          },
-                          "title": {
-                            "type": "string"
-                          }
-                        }
+                        "$ref": "#/components/schemas/CustomerCard"
                       }
                     },
                     "error": {
@@ -2841,36 +2793,19 @@
                   "data": [
                     {
                       "id": "18ee492a-617c-4878-958a-2ee08dc20ff4",
-                      "amount": "4",
+                      "amount": "19.04",
                       "created_at": "2025-07-22T14:23:40.634516+01:00",
-                      "events": [
-                        {
-                          "event_id": "UTR_zPV3SCUoo66yeH4syVxLdac7CqAvff",
-                          "amount": "4",
-                          "merchant_name": "Platnova",
-                          "created_at": "2025-07-22T13:29:03.940373Z",
-                          "description": "Platnova | Card creati...",
-                          "type": "create_card",
-                          "currency": "ngn",
-                          "status": "success",
-                          "meta": {}
-                        }
-                      ],
-                      "currency": "ngn",
+                      "currency": "usd",
                       "info": {
-                        "provider_id": "1234567890",
-                        "provider": 4,
-                        "pan": "",
                         "masked_pan": "489928******2417",
                         "last4": "2417",
                         "city": "New York",
                         "state": "NY",
                         "address": "123 Main St",
                         "zip_code": "10001",
-                        "cvv": "",
                         "expiry_month": "01",
-                        "expiry_year": "2026",
-                        "brand": "mastercard",
+                        "expiry_year": "2028",
+                        "brand": "visa",
                         "type": "virtual",
                         "name_on_card": "John Doe",
                         "colors": null,
@@ -2878,11 +2813,20 @@
                         "control": {
                           "limits": null,
                           "channels": null
-                        }
+                        },
+                        "wallet_id": "",
+                        "balance_liens": null,
+                        "is_corporate_card": false,
+                        "card_type": "visa-global"
                       },
                       "status": "active",
-                      "notes": "We now charge $0.30 fee for declined transactions due to insufficient funds. The affected card may be terminated if the balance isn't sufficient to cover the charge after one failed attempt.",
-                      "title": "General"
+                      "notes": "",
+                      "title": "General",
+                      "capabilities": {
+                        "international": true,
+                        "terminate": true,
+                        "reveal": true
+                      }
                     }
                   ],
                   "error": [],
@@ -2984,7 +2928,7 @@
       ],
       "post": {
         "summary": "Deposit to card",
-        "description": "Add funds to a card from your wallet.",
+        "description": "Add funds to a card from one of your wallets. The answer has `transaction_status` `processing`: the card is funded when the `card.funded` webhook arrives. If the funding fails, `card.funding.failed` follows and the money is back in your wallet.\n\n`amount` is in `currency`; the wallet is debited the equivalent in its own currency, plus the funding fee. A frozen or terminated card, or a card whose customer isn't active, can't be funded. Your customer card funding limits apply (`card_amount_below_minimum`, `card_amount_above_maximum`, `card_daily_limit_exceeded`).\n\nSend an `Idempotency-Key`, so a retry can't fund the card twice.",
         "operationId": "depositCard",
         "tags": [
           "Card"
@@ -3121,8 +3065,8 @@
                     "card_id": "18ee492a-617c-4878-958a-2ee08dc20ff4",
                     "transaction_reference": "UTR_7HeRoy4CRl6hcOOqAzwAeo0WLLMMbt",
                     "transaction_status": "processing",
-                    "currency": "ngn",
-                    "amount": "1000"
+                    "currency": "usd",
+                    "amount": "25"
                   },
                   "error": [],
                   "message": "operation was successful"
@@ -3232,11 +3176,18 @@
                 "$ref": "#/components/schemas/CardDepositRequest"
               },
               "example": {
-                "amount": "1000"
+                "currency": "usd",
+                "amount": 25,
+                "wallet_id": "43a2b75e-5c59-429e-872a-2a54c7b17e37"
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ]
       }
     },
     "/v1/cards/{card_id}/withdraw": {
@@ -3254,7 +3205,7 @@
       ],
       "post": {
         "summary": "Withdraw from card",
-        "description": "Withdraw funds from a card back to your wallet.",
+        "description": "Take funds off a card. The money is credited to your business as a settlement in the card's currency. The answer has `transaction_status` `processing`; the `card.withdrawal` webhook follows when it is done.\n\n- `currency` must be the card's currency (`usd`).\n- A withdrawal fee is taken from the card on top of `amount`; `amount_deducted_from_card` is the two together.\n- The card must keep at least USD 1.00. To take everything, [terminate](/api-reference/cards/terminate) the card instead.\n- Only one withdrawal can be in progress on a card at a time.\n- Your customer card withdrawal limits apply.\n\nSend an `Idempotency-Key`, so a retry can't withdraw twice.",
         "operationId": "withdrawCard",
         "tags": [
           "Card"
@@ -3367,6 +3318,14 @@
                         },
                         "amount": {
                           "type": "string"
+                        },
+                        "fee": {
+                          "type": "string",
+                          "description": "The withdrawal fee, taken from the card with `amount`."
+                        },
+                        "amount_deducted_from_card": {
+                          "type": "string",
+                          "description": "`amount` plus `fee`, in the card's currency."
                         }
                       }
                     },
@@ -3391,8 +3350,10 @@
                     "card_id": "18ee492a-617c-4878-958a-2ee08dc20ff4",
                     "transaction_reference": "UTR_3jtbBJC7lPJmYfcJXEWfaN2Sk1t57T",
                     "transaction_status": "processing",
-                    "currency": "ngn",
-                    "amount": "500"
+                    "currency": "usd",
+                    "amount": "15",
+                    "fee": "0.5",
+                    "amount_deducted_from_card": "15.5"
                   },
                   "error": [],
                   "message": "operation was successful"
@@ -3502,12 +3463,17 @@
                 "$ref": "#/components/schemas/CardWithdrawRequest"
               },
               "example": {
-                "currency": "ngn",
-                "amount": 200
+                "currency": "usd",
+                "amount": 15
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ]
       }
     },
     "/v1/cards/{card_id}/freeze": {
@@ -3519,13 +3485,14 @@
           "description": "unique id of the customers card",
           "example": "18ee492a-617c-4878-958a-2ee08dc20ff4",
           "schema": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           }
         }
       ],
       "put": {
         "summary": "Freeze card",
-        "description": "Temporarily disable a card so it cannot be used for purchases.",
+        "description": "Temporarily disable a card so it cannot be used for purchases. Its `status` becomes `inactive`, and the `card.frozen` webhook follows. Freezing a card that is already frozen succeeds and changes nothing.",
         "operationId": "freezeCard",
         "tags": [
           "Card"
@@ -3624,6 +3591,26 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "`card_not_active`: only an active card can be frozen (the card is terminated or not issued yet)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "status": false,
+                  "data": {
+                    "code": "card_not_active"
+                  },
+                  "error": [
+                    "card_not_active"
+                  ],
+                  "message": "only an active card can be frozen"
+                }
+              }
+            }
           }
         }
       }
@@ -3636,13 +3623,14 @@
           "required": true,
           "example": "18ee492a-617c-4878-958a-2ee08dc20ff4",
           "schema": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           }
         }
       ],
       "put": {
         "summary": "Unfreeze card",
-        "description": "Restore a frozen card so it can be used again.",
+        "description": "Restore a frozen card so it can be used again. Its `status` becomes `active`, and the `card.unfrozen` webhook follows. Unfreezing an active card succeeds and changes nothing. A card Platnova froze can't be unfrozen here.",
         "operationId": "unfreezeCard",
         "tags": [
           "Card"
@@ -3741,6 +3729,90 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "403 - The card was frozen by someone else, or your business can't unfreeze cards now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "card_frozen_by_platnova": {
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "card_frozen_by_platnova"
+                      },
+                      "error": [
+                        "card_frozen_by_platnova"
+                      ],
+                      "message": "this card was frozen by Platnova and can't be unfrozen here. Please contact support"
+                    }
+                  },
+                  "card_frozen_by_limit": {
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "card_frozen_by_limit"
+                      },
+                      "error": [
+                        "card_frozen_by_limit"
+                      ],
+                      "message": "this card was frozen by its spending limits. Ask an owner or admin of the business to unfreeze it or change its limits"
+                    }
+                  },
+                  "business_suspended": {
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "business_suspended"
+                      },
+                      "error": [
+                        "business_suspended"
+                      ],
+                      "message": "cards can't be unfrozen while your business is locked or restricted. Please contact support"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409 - `card_not_frozen`: the card is terminated or not issued. `card_freeze_changed`: the card's freeze changed while it was being unfrozen; it is still frozen, try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "card_not_frozen": {
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "card_not_frozen"
+                      },
+                      "error": [
+                        "card_not_frozen"
+                      ],
+                      "message": "this card is not frozen"
+                    }
+                  },
+                  "card_freeze_changed": {
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "card_freeze_changed"
+                      },
+                      "error": [
+                        "card_freeze_changed"
+                      ],
+                      "message": "this card's status changed while it was being unfrozen; it is still frozen. Please try again"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -3753,13 +3825,14 @@
           "required": true,
           "example": "18ee492a-617c-4878-958a-2ee08dc20ff4",
           "schema": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           }
         }
       ],
       "get": {
         "summary": "Get card",
-        "description": "Retrieve a specific card by ID including balance and status.",
+        "description": "Retrieve one card by its id, with its balance (`amount`) and `status`. A card still being issued isn't returned: the answer is `400` `card not found` until the `card.created` webhook.",
         "operationId": "getCard",
         "tags": [
           "Card"
@@ -3821,101 +3894,7 @@
                       "type": "boolean"
                     },
                     "data": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "amount": {
-                          "type": "string"
-                        },
-                        "created_at": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "currency": {
-                          "type": "string"
-                        },
-                        "info": {
-                          "type": "object",
-                          "properties": {
-                            "provider_id": {
-                              "type": "string"
-                            },
-                            "provider": {
-                              "type": "integer"
-                            },
-                            "pan": {
-                              "type": "string"
-                            },
-                            "masked_pan": {
-                              "type": "string"
-                            },
-                            "last4": {
-                              "type": "string"
-                            },
-                            "city": {
-                              "type": "string"
-                            },
-                            "state": {
-                              "type": "string"
-                            },
-                            "address": {
-                              "type": "string"
-                            },
-                            "zip_code": {
-                              "type": "string"
-                            },
-                            "cvv": {
-                              "type": "string"
-                            },
-                            "expiry_month": {
-                              "type": "string"
-                            },
-                            "expiry_year": {
-                              "type": "string"
-                            },
-                            "brand": {
-                              "type": "string"
-                            },
-                            "type": {
-                              "type": "string"
-                            },
-                            "name_on_card": {
-                              "type": "string"
-                            },
-                            "colors": {
-                              "nullable": true
-                            },
-                            "label": {
-                              "type": "string"
-                            },
-                            "control": {
-                              "type": "object",
-                              "properties": {
-                                "limits": {
-                                  "nullable": true
-                                },
-                                "channels": {
-                                  "nullable": true
-                                }
-                              }
-                            },
-                            "account_provider_id": {
-                              "type": "string"
-                            }
-                          }
-                        },
-                        "status": {
-                          "type": "string"
-                        },
-                        "notes": {
-                          "type": "string"
-                        },
-                        "title": {
-                          "type": "string"
-                        }
-                      }
+                      "$ref": "#/components/schemas/CustomerCard"
                     },
                     "error": {
                       "type": "array",
@@ -3930,23 +3909,19 @@
                   "status": true,
                   "data": {
                     "id": "18ee492a-617c-4878-958a-2ee08dc20ff4",
-                    "amount": "1904",
+                    "amount": "19.04",
                     "created_at": "2025-07-22T14:23:40.634516+01:00",
-                    "currency": "ngn",
+                    "currency": "usd",
                     "info": {
-                      "provider_id": "1234567890",
-                      "provider": 4,
-                      "pan": "",
                       "masked_pan": "489928******2417",
                       "last4": "2417",
                       "city": "New York",
                       "state": "NY",
                       "address": "123 Main St",
                       "zip_code": "10001",
-                      "cvv": "",
                       "expiry_month": "01",
-                      "expiry_year": "2026",
-                      "brand": "mastercard",
+                      "expiry_year": "2028",
+                      "brand": "visa",
                       "type": "virtual",
                       "name_on_card": "John Doe",
                       "colors": null,
@@ -3955,11 +3930,19 @@
                         "limits": null,
                         "channels": null
                       },
-                      "account_provider_id": ""
+                      "wallet_id": "",
+                      "balance_liens": null,
+                      "is_corporate_card": false,
+                      "card_type": "visa-global"
                     },
                     "status": "active",
                     "notes": "",
-                    "title": "General"
+                    "title": "General",
+                    "capabilities": {
+                      "international": true,
+                      "terminate": true,
+                      "reveal": true
+                    }
                   },
                   "error": [],
                   "message": "operation was successful"
@@ -4054,7 +4037,8 @@
           "description": "unique id of a card",
           "example": "18ee492a-617c-4878-958a-2ee08dc20ff4",
           "schema": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           }
         }
       ],
@@ -4345,7 +4329,8 @@
           "description": "unique id of a card",
           "example": "18ee492a-617c-4878-958a-2ee08dc20ff6",
           "schema": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           }
         }
       ],
@@ -6364,7 +6349,8 @@
                       "id": "43a2b75e-5c59-429e-872a-2a54c7b17e37",
                       "amount": "150000.00",
                       "label": "",
-                      "is_default": true
+                      "is_default": true,
+                      "nova_tag_settlement": true
                     },
                     {
                       "type": "usd",
@@ -6378,7 +6364,8 @@
                       "id": "5c5e173f-7754-41af-a2ee-b4be7d709e0c",
                       "amount": "2500.50",
                       "label": "",
-                      "is_default": true
+                      "is_default": true,
+                      "nova_tag_settlement": false
                     }
                   ],
                   "error": [],
@@ -6389,6 +6376,425 @@
           },
           "400": {
             "description": "Bad request (e.g. invalid or missing session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/settlements": {
+      "get": {
+        "summary": "List settlements",
+        "description": "Your business's settlements. Payments into accounts you opened for your customers are collected, net of fees, in a `pending` settlement per currency, which is paid into your business wallet at your next settlement (daily unless you change it in the dashboard). Use this to see money you have received but that is not in your wallet yet.",
+        "operationId": "listSettlements",
+        "tags": [
+          "Settlement"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number (0-indexed)",
+            "schema": {
+              "type": "integer"
+            },
+            "example": 0
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Number of items per page",
+            "schema": {
+              "type": "integer"
+            },
+            "example": 20
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "Sort field and direction",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filters",
+            "in": "query",
+            "required": false,
+            "description": "Filter expression",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "export",
+            "in": "query",
+            "required": false,
+            "description": "Set to export results as CSV",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Settlements retrieved successfully (or CSV when export is set)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Settlement"
+                          }
+                        },
+                        "page": {
+                          "type": "integer"
+                        },
+                        "size": {
+                          "type": "integer"
+                        },
+                        "max_page": {
+                          "type": "integer"
+                        },
+                        "total_pages": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "last": {
+                          "type": "boolean"
+                        },
+                        "first": {
+                          "type": "boolean"
+                        },
+                        "visible": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "status": true,
+                  "data": {
+                    "items": [
+                      {
+                        "id": "2d7f0c5e-1b3a-4e8f-9c6d-7a5b4c3d2e1f",
+                        "ref": "STL_EXAMPLE_REF",
+                        "amount": "149850.00",
+                        "currency": "ngn",
+                        "status": "pending",
+                        "volume": 3,
+                        "estimated_settlement_time": "2026-11-04T00:00:00Z",
+                        "created_at": "2026-11-03T10:21:44Z",
+                        "updated_at": "2026-11-03T15:02:10Z"
+                      }
+                    ],
+                    "page": 0,
+                    "size": 20,
+                    "max_page": 0,
+                    "total_pages": 1,
+                    "total": 1,
+                    "last": true,
+                    "first": true,
+                    "visible": 1
+                  },
+                  "error": [],
+                  "message": "operation was successful"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/settlements/{id}": {
+      "get": {
+        "summary": "Get a settlement",
+        "description": "One settlement, with how many payments it holds and the fees taken on them. `wallet` is present only when the settlement pays into a wallet other than your default one for the currency.",
+        "operationId": "getSettlement",
+        "tags": [
+          "Settlement"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The settlement's `id`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The settlement",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "settlement": {
+                          "$ref": "#/components/schemas/Settlement"
+                        },
+                        "payments": {
+                          "type": "integer",
+                          "description": "How many payments the settlement holds."
+                        },
+                        "fees": {
+                          "type": "string",
+                          "description": "The fees taken on those payments, as a decimal string."
+                        },
+                        "wallet": {
+                          "type": "object",
+                          "description": "The wallet this settlement pays into, when it is not your default wallet for the currency.",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "currency": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "status": true,
+                  "data": {
+                    "settlement": {
+                      "id": "2d7f0c5e-1b3a-4e8f-9c6d-7a5b4c3d2e1f",
+                      "ref": "STL_EXAMPLE_REF",
+                      "amount": "149850.00",
+                      "currency": "ngn",
+                      "status": "pending",
+                      "volume": 3,
+                      "estimated_settlement_time": "2026-11-04T00:00:00Z",
+                      "created_at": "2026-11-03T10:21:44Z",
+                      "updated_at": "2026-11-03T15:02:10Z"
+                    },
+                    "payments": 3,
+                    "fees": "150.00"
+                  },
+                  "error": [],
+                  "message": "operation was successful"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "We couldn't find that settlement (or it is another business's)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/settlements/{id}/transactions": {
+      "get": {
+        "summary": "List a settlement's payments",
+        "description": "The customer payments a settlement holds, paginated. These are the same payments listed under each customer's transactions.",
+        "operationId": "listSettlementTransactions",
+        "tags": [
+          "Settlement"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The settlement's `id`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number (0-indexed)",
+            "schema": {
+              "type": "integer"
+            },
+            "example": 0
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Number of items per page",
+            "schema": {
+              "type": "integer"
+            },
+            "example": 20
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "Sort field and direction",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filters",
+            "in": "query",
+            "required": false,
+            "description": "Filter expression",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "export",
+            "in": "query",
+            "required": false,
+            "description": "Set to export results as CSV",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Payments retrieved successfully (or CSV when export is set)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "page": {
+                          "type": "integer"
+                        },
+                        "size": {
+                          "type": "integer"
+                        },
+                        "max_page": {
+                          "type": "integer"
+                        },
+                        "total_pages": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "last": {
+                          "type": "boolean"
+                        },
+                        "first": {
+                          "type": "boolean"
+                        },
+                        "visible": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "We couldn't find that settlement (or it is another business's)",
             "content": {
               "application/json": {
                 "schema": {
@@ -6963,7 +7369,8 @@
           "description": "unique id of the customers card",
           "example": "18ee492a-617c-4878-958a-2ee08dc20ff4",
           "schema": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           }
         }
       ],
@@ -7056,7 +7463,7 @@
                         },
                         "status": {
                           "type": "string",
-                          "description": "Always `cancelled`."
+                          "description": "Always `canceled` (one \"l\")."
                         },
                         "already_terminated": {
                           "type": "boolean",
@@ -7076,7 +7483,7 @@
                             "pending",
                             "refunded"
                           ],
-                          "description": "`none`: nothing was on the card. `pending`: the balance is on its way back and a `card.termination_refund` webhook follows when it lands. `refunded`: it was credited in this request."
+                          "description": "`none`: nothing was on the card. `pending`: the balance is on its way back and a `card.termination.refund` webhook follows when it lands. `refunded`: it was credited in this request."
                         }
                       }
                     },
@@ -7093,7 +7500,7 @@
                   "status": true,
                   "data": {
                     "card_id": "8c69ef84-891e-4a50-b03d-8e42d0733e8d",
-                    "status": "cancelled",
+                    "status": "canceled",
                     "already_terminated": false,
                     "currency": "usd",
                     "balance": 0.58,
@@ -7178,6 +7585,18 @@
                         "card_cannot_be_terminated"
                       ],
                       "message": "this card can't be terminated through the API. Please contact support"
+                    }
+                  },
+                  "card_freeze_changed": {
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "card_freeze_changed"
+                      },
+                      "error": [
+                        "card_freeze_changed"
+                      ],
+                      "message": "this card's status changed while it was being unfrozen; it is still frozen. Please try again"
                     }
                   }
                 }
@@ -9372,12 +9791,12 @@
           },
           "id_number": {
             "type": "string",
-            "description": "The customer's BVN, for NGN accounts. In live it is required unless the customer already has a BVN on file, and it is verified before the account is opened. When sent for a new customer, `customer_date_of_birth` is not needed: it is taken from the BVN record.",
+            "description": "The customer's BVN, for NGN accounts. In live it is required unless the customer already has a BVN on file, and it is verified before the account is opened; in the sandbox it is not checked. When sent for a new customer, `customer_date_of_birth` is not needed: it is taken from the BVN record.",
             "example": "22212345678"
           },
           "reference": {
             "type": "string",
-            "description": "Optional. Your own reference for this account (a loan, an order). 1 to 64 characters: letters, digits, and `_ . : -`. Unique among your business's accounts. A customer can hold one account per reference; repeating the request with the same reference, customer and currency returns the same account. Reusing it for another customer or currency answers `400` `duplicate_reference`.",
+            "description": "Optional. Your own reference for this account. 1 to 64 characters: letters, digits, and `_ . : -`. Unique among your business's accounts. A customer holds one open account per bank, whatever the reference: repeating the request with the same reference, customer and currency returns the same account; a new reference for a bank where the customer already has an account answers that account with `\"existing\": true`, and the new reference is not kept (looking it up returns `404`). Reusing a reference for another customer or currency answers `400` `duplicate_reference`.",
             "example": "LOAN-2026-0042"
           },
           "codes": {
@@ -9475,7 +9894,7 @@
           },
           "amount": {
             "type": "number",
-            "description": "The amount to collect (NGN). Payments of another amount are still credited; compare `expected_amount` and `paid_amount` on `account.funded`."
+            "description": "The amount to collect (NGN). At Nombank (the default) the payer's bank refuses any other amount and any transfer after `expires_at`. At Paga a payment of another amount, or a late one, is still credited; compare `expected_amount` and `paid_amount` on `account.funded`."
           },
           "lifespan_minutes": {
             "type": "integer",
@@ -9550,7 +9969,7 @@
           "id_number": {
             "type": "string",
             "pattern": "^[0-9]{11}$",
-            "description": "The customer's BVN, used for this account when none is on file (Nombank opens accounts only against a BVN or NIN). Must match the BVN verified for the customer, if any.",
+            "description": "The customer's BVN, used for this account when none is on file (Nombank opens accounts only against a BVN or NIN, in the sandbox too). Must match the BVN verified for the customer, if any.",
             "example": "22212345678"
           }
         },
@@ -9578,7 +9997,8 @@
       "CreateCardRequest": {
         "type": "object",
         "required": [
-          "customer_id"
+          "customer_id",
+          "currency"
         ],
         "properties": {
           "customer_id": {
@@ -9587,19 +10007,19 @@
           },
           "currency": {
             "type": "string",
-            "description": "Card currency"
+            "description": "The currency of the wallet that pays for the card, for example `usd` or `ngn`. `amount` is in this currency. The card itself is a USD card."
           },
           "brand": {
             "type": "string",
-            "description": "Card brand (e.g. `mastercard`), as before. Ignored when you send `card_type`. Send `card_type` or `brand`."
+            "description": "As before: the `id` of a card type (e.g. `mastercard`), not a card network. A `brand` no card type has is refused. Ignored when you send `card_type`. Send `card_type` or `brand`."
           },
           "amount": {
             "type": "integer",
-            "description": "Initial funding amount"
+            "description": "Optional. The amount to load on the card, a whole number in `currency`. Left out, the type's minimum is loaded (`fee.min_amount` in List card types). The creation fee is charged on top."
           },
           "wallet_id": {
             "type": "string",
-            "description": "Wallet ID to fund from"
+            "description": "Optional. The id of your wallet to pay from; it must be in `currency`. Left out, your default `currency` wallet pays."
           },
           "card_type": {
             "type": "string",
@@ -9610,23 +10030,40 @@
       },
       "CardDepositRequest": {
         "type": "object",
+        "required": [
+          "currency",
+          "amount",
+          "wallet_id"
+        ],
         "properties": {
-          "amount": {
+          "currency": {
             "type": "string",
-            "description": "Amount to deposit"
+            "description": "The currency `amount` is in, normally the card's (`usd`)."
+          },
+          "amount": {
+            "type": "number",
+            "description": "The amount to add, as a number (not a string). Must be more than 0."
+          },
+          "wallet_id": {
+            "type": "string",
+            "description": "The id of your wallet to pay from."
           }
         }
       },
       "CardWithdrawRequest": {
         "type": "object",
+        "required": [
+          "currency",
+          "amount"
+        ],
         "properties": {
           "currency": {
             "type": "string",
-            "description": "Currency"
+            "description": "The card's currency (`usd`). Any other currency is refused."
           },
           "amount": {
-            "type": "integer",
-            "description": "Amount to withdraw"
+            "type": "number",
+            "description": "The amount to withdraw, as a number. Must be more than 0. The fee is taken on top."
           }
         }
       },
@@ -10925,6 +11362,10 @@
           "is_default": {
             "type": "boolean",
             "description": "Whether this is a default wallet."
+          },
+          "nova_tag_settlement": {
+            "type": "boolean",
+            "description": "Whether payments to your Nova Tag in this currency are credited to this wallet. At most one wallet per currency."
           }
         }
       },
@@ -10981,6 +11422,216 @@
           "expected_minutes",
           "as_of"
         ]
+      },
+      "Settlement": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The settlement's id."
+          },
+          "ref": {
+            "type": "string",
+            "description": "The settlement's reference."
+          },
+          "amount": {
+            "type": "string",
+            "description": "What the settlement holds so far, as a decimal string. It grows with each payment until the settlement is paid out."
+          },
+          "currency": {
+            "type": "string",
+            "description": "Lowercase currency code.",
+            "example": "ngn"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "completed",
+              "failed"
+            ],
+            "description": "`pending`: still collecting, not yet in your wallet. `completed`: paid into your wallet. `failed`: the payout did not go through."
+          },
+          "volume": {
+            "type": "integer",
+            "description": "How many payments the settlement holds."
+          },
+          "estimated_settlement_time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When a pending settlement is due to be paid out."
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was paid out. Absent until then."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CustomerCard": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The card id."
+          },
+          "amount": {
+            "type": "string",
+            "description": "The card's balance."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "currency": {
+            "type": "string",
+            "description": "The card's currency."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "inactive",
+              "canceled",
+              "pending_kyc",
+              "kyc_failed"
+            ],
+            "description": "`active`; `inactive` (frozen); `canceled` (terminated; spelled with one \"l\"); `pending_kyc` (the issuer is still checking the cardholder); `kyc_failed`. A card still being issued (`processing`) isn't returned."
+          },
+          "title": {
+            "type": "string",
+            "description": "`Frozen` for a frozen card, `Terminated` for a terminated one, otherwise the card's label."
+          },
+          "notes": {
+            "type": "string",
+            "description": "Always empty."
+          },
+          "capabilities": {
+            "type": "object",
+            "properties": {
+              "international": {
+                "type": "boolean",
+                "description": "The card pays merchants abroad."
+              },
+              "terminate": {
+                "type": "boolean",
+                "description": "The card can be terminated."
+              },
+              "reveal": {
+                "type": "boolean",
+                "description": "The full number and CVV can be revealed."
+              }
+            }
+          },
+          "info": {
+            "type": "object",
+            "description": "The card's details. The full number and CVV are never here; use Reveal card.",
+            "properties": {
+              "masked_pan": {
+                "type": "string"
+              },
+              "last4": {
+                "type": "string"
+              },
+              "expiry_month": {
+                "type": "string"
+              },
+              "expiry_year": {
+                "type": "string"
+              },
+              "name_on_card": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string",
+                "description": "Billing address."
+              },
+              "city": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "zip_code": {
+                "type": "string"
+              },
+              "brand": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "description": "`virtual`."
+              },
+              "card_type": {
+                "type": "string",
+                "description": "The card type the card was made from. Absent on cards made before card types."
+              },
+              "label": {
+                "type": "string"
+              },
+              "colors": {
+                "type": "array",
+                "nullable": true,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "control": {
+                "type": "object",
+                "properties": {
+                  "limits": {
+                    "type": "array",
+                    "nullable": true,
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "channels": {
+                    "type": "object",
+                    "nullable": true
+                  }
+                }
+              },
+              "wallet_id": {
+                "type": "string"
+              },
+              "balance_liens": {
+                "type": "array",
+                "nullable": true,
+                "description": "Authorisations still held on the card.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "merchant_name": {
+                      "type": "string"
+                    },
+                    "merchant_mcc": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "number"
+                    },
+                    "creation_date": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "is_corporate_card": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -11111,6 +11762,10 @@
     {
       "name": "Wallet",
       "description": "List and manage wallets"
+    },
+    {
+      "name": "Settlement",
+      "description": "See money collected for you that is not in your wallet yet"
     },
     {
       "name": "Payment",

@@ -1,0 +1,10 @@
+---
+title: "List Settlements"
+openapi: "GET /v1/settlements"
+---
+
+## Overview
+
+Payments into the accounts you open for your customers don't go straight into your wallet. Each is collected, net of its fee, in a `pending` settlement for its currency, and that settlement is paid into your business wallet at your next settlement (daily unless you change it under **Settings → Settlements** in the dashboard). See [Where the money goes](/virtual-accounts/receiving-payments#where-the-money-goes).
+
+List your settlements to see money you have received that is not in your wallet yet: a `pending` settlement's `amount` is what it holds so far, and `estimated_settlement_time` is when it is due to be paid out. Once paid, its `status` is `completed`.

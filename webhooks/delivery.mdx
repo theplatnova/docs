@@ -7,7 +7,7 @@ This page covers what happens to an event between us recording it and your endpo
 
 ## Acknowledging an event
 
-An event is **delivered** when your endpoint answers our `POST` with any **2xx** status within **25 seconds**. Anything else is a failed attempt: a non-2xx status (including a 3xx redirect, which we do not follow), a timeout, a refused connection, or a DNS or TLS error.
+An event is **delivered** when your endpoint answers our `POST` with any **2xx** status within **25 seconds**. Anything else is a failed attempt: a non-2xx status (including a 3xx redirect: we never follow one), a timeout, a refused connection, or a DNS or TLS error.
 
 - **Answer quickly.** Verify the [signature](/webhooks/signatures), store or queue the event, answer `200`, and do the work afterwards.
 - **Answer non-2xx when you have not accepted the event**, for example when the signature doesn't verify. A `200` is final: an event you answered 2xx is not sent again. See [Answer honestly](/webhooks/signatures#answer-honestly).
@@ -37,14 +37,32 @@ Each event that exhausts its attempts counts as one failure against the endpoint
 ## Order and duplicates
 
 - **Events can arrive out of order**, and a retried event can arrive after a newer one. Order by the payload's own fields (`timestamp`), not by arrival.
-- **The same event can reach you twice**, for example if your server did the work but timed out before answering. Make your receiver idempotent:
-  - for `checkout.paid` and `checkout.failed`, deduplicate on **`data.checkout_id` + `event`**;
-  - for other events, on the event name plus the payload's own reference (`data.reference` or `data.transaction_ref`).
-- [Partners](/partners/webhooks) on the version 2 envelope also get an `X-Platnova-Event-Id` header, unique per event, to deduplicate on.
+- **The same event can reach you twice**, for example if your server did the work but timed out before answering. Make your receiver idempotent: **deduplicate on the event id**, `event_id` in the body or the `X-Platnova-Event-Id` header (they are the same value). Every delivery carries it, on every event.
+  - It is the same on every retry of an event, and when you resend it with **Retry** from the dashboard.
+  - It is different for each event. One payment or payout can send several events with the same `data.reference` (for example `defi.payment` once per status, or `transfer.success` and then `transfer.reversed` for the same payout), so do not deduplicate on the reference: you would drop the later event.
+  - It belongs to one endpoint. If two of your endpoints receive the same occurrence, each gets its own `event_id`.
+- To apply a payment once in your own ledger, key it on the payment's reference and its outcome together, for example `data.checkout_id` with `checkout.paid`, or `data.transaction_ref` on `account.funded`.
+
+`event_id` sits at the top level of the body, beside `event` and `data` (shortened here):
+
+```json
+{
+  "event": "transfer.success",
+  "timestamp": "2026-12-01T09:00:00Z",
+  "customer_id": "",
+  "data": { "reference": "BTRNSF7HeRoy4CRl6hcOOqAzwAeo0WLLMMbtQ2", "status": "success" },
+  "event_id": "1f0c6c3e-7a8e-4b55-9f6b-5d7f2c9a1e40"
+}
+```
+
+[Partners](/partners/webhooks) on the version 2 envelope get the same id as the envelope's `id`.
 
 ## Endpoint URLs
 
-Use an `https` URL that is reachable from the public internet, and give us the final URL: redirects are not followed.
+Use an `https` URL that is reachable from the public internet, and give us the final URL. We never follow a redirect:
+
+- When you add an endpoint, a URL whose test request answers with a 3xx redirect is refused, with a message asking for the final URL.
+- On delivery, a 3xx answer is a failed attempt and is retried like any other failure.
 
 <Note>
 **Coming soon:** enforcement of `https` and public-address-only endpoint URLs when an endpoint is saved and on every call.

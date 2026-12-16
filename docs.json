@@ -257,6 +257,14 @@
             "pages": [
               "api-reference/wallets/list"
             ]
+          },
+          {
+            "group": "Settlements",
+            "pages": [
+              "api-reference/settlements/list",
+              "api-reference/settlements/get",
+              "api-reference/settlements/transactions"
+            ]
           }
         ]
       }

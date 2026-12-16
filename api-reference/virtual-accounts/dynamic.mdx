@@ -15,15 +15,15 @@ Dynamic accounts open at **Nombank MFB**. Show the payer the `bank_name` from th
 
 A Nombank dynamic account takes exactly `amount` and stops accepting payments at `expires_at`: the payer's bank refuses any other amount and any late transfer.
 
-- Nombank opens an account only against the customer's BVN or NIN. Send the BVN as `id_number` (11 digits) when none is on file; it is used for this account. A BVN other than the one verified for the customer answers `409` `customer_id_conflict`. With no BVN or NIN at all: `422` `identity_required`, `data.field` `id_number`.
+- Nombank opens an account only against the customer's BVN or NIN, in the sandbox too. Send the BVN as `id_number` (11 digits) when none is on file; it is used for this account. A BVN other than the one verified for the customer answers `409` `customer_id_conflict`. With no BVN or NIN at all: `422` `identity_required`, `data.field` `id_number`.
 - Nombank holds at most two accounts per BVN or NIN. Leave `bank` out and a customer at that limit gets a **Paga** account in the same request (`bank_name` `Paga`; a Paga account adds its collection fee to what the payer sends). With `"bank": "nombank"` the answer is `422` `nomba_identity_limit`.
 - Nombank can't be reached, or didn't confirm the account: `503` `issuing_unavailable`, retryable. No account is given to you; retry with the same `reference`, and contact support if it persists.
 - `bank` other than `nombank` or `paga`: `400` `invalid_bank`.
 
-Without `reference`, a customer has one open account at a time, whichever bank opened it; a repeat for the same amount returns it, and a different amount gets a new account.
+Without `reference`, a customer has one open account per bank at a time. A repeat for the same amount while one is open returns it, whichever of your banks (Nombank, then Paga) opened it; a different amount gets a new account.
 
 ## Order reference
 
 Send your order id as `reference` (or `order_reference`) to give the order its own account. The response returns it as `order_reference`, and `account.funded` carries it as `reference`, with `expected_amount`. Repeating the request with the same reference, customer and amount while the account is open returns the same account. Any other reuse answers `400` `duplicate_reference` (`data.status` `expired` once the account has expired). Without `reference`, a customer has one open account per bank at a time: a repeat for the same amount returns it, and a different amount gets a new account (the earlier one still credits whatever is paid into it).
 
-A payment of a different amount, or after `expires_at`, is still credited; a late one is marked `"late": true` on the webhook. See [Collecting payments per order](/virtual-accounts/collecting-per-order).
+At Nombank, a transfer of a different amount, or after `expires_at`, is refused by the payer's bank and never reaches you. At Paga it is credited; a late one is marked `"late": true` on the webhook. See [Collecting payments per order](/virtual-accounts/collecting-per-order).
