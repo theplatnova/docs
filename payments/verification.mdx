@@ -91,7 +91,7 @@ Verification only ever finds your own business's payments, and it keeps working 
 | `ref` | Platnova's unique reference for the payout (the `transaction_ref` Send Payment returned). Quote it to support. |
 | `reference` | The `reference` you sent to Send Payment. Empty if you sent none. |
 | `id` | Internal record id. You don't need it. |
-| `amount`, `fee`, `currency` | What was sent, our fee, and the wallet currency. |
+| `amount`, `fee`, `currency` | `amount` is what you sent, in your wallet's currency (`currency`), before the fee. `fee` is the fee and VAT debited on top of it. On a cross-currency payout `fee` is `0`: the fee came out of what the recipient received, and `amount` is not what they received. |
 | `status` | See below. |
 
 ### Payout status

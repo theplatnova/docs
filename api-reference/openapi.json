@@ -4576,7 +4576,7 @@
                 "payment_method": "bank_transfer",
                 "info": {
                   "account_number": "0123456789",
-                  "bank_code": "058",
+                  "bank_code": "000013",
                   "account_name": "John Doe"
                 },
                 "is_save_to_beneficiary": false,
@@ -4608,13 +4608,15 @@
                         },
                         "status": {
                           "type": "string",
-                          "description": "`pending` for a payout sent with an API key (it is on its way); `pending_approval` when a dashboard user without approval permission sent it. Follow it with Verify Payment or the `transfer.*` webhooks."
+                          "description": "`pending` for a payout sent with an API key (it is on its way); `pending_approval` when a dashboard user without approval permission sent it. A recurring payment answers with the recurring payment's status instead (`active`, or `pending_approval`). Follow it with Verify Payment or the `transfer.*` webhooks."
                         },
                         "from_amount": {
-                          "type": "number"
+                          "type": "number",
+                          "description": "The amount you sent, in the wallet's currency. A fee charged on top is not included: see Quote a payment."
                         },
                         "to_amount": {
-                          "type": "number"
+                          "type": "number",
+                          "description": "What the recipient receives, in `to_currency`, after any fee taken from it."
                         },
                         "from_currency": {
                           "type": "string",
@@ -4646,7 +4648,7 @@
             }
           },
           "400": {
-            "description": "Refused; nothing was sent (for example insufficient funds, or an invalid payload). A `reference` already used answers `data.code` `duplicate_reference` with the existing payment's `transaction_ref`. `data.code` `duplicate_payment`: the same amount to the same recipient less than a minute ago, sent with no `reference` and no `Idempotency-Key`. `idempotency_key_invalid` / `idempotency_key_required`: see Errors.",
+            "description": "Refused; nothing was sent (for example insufficient funds, or an invalid payload). A `reference` already used answers `data.code` `duplicate_reference` with the existing payment's `transaction_ref`; this is so even when that payment failed, so a retry of a failed payout needs a new `reference`. `data.code` `duplicate_payment`: the same amount to the same recipient less than a minute ago, sent with no `reference` and no `Idempotency-Key`. `idempotency_key_invalid` / `idempotency_key_required`: see Errors.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4670,7 +4672,7 @@
             }
           },
           "422": {
-            "description": "Validation error (e.g. invalid info fields for payment method) Also `data.code` `idempotency_key_reused`: the key was already used for a different request.",
+            "description": "Validation error: a required field is missing, or `info` lacks a field the currency and method need (the field is named in `error`). Also `data.code` `idempotency_key_reused`: the key was already used for a different request.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4699,7 +4701,46 @@
             }
           },
           "409": {
-            "$ref": "#/components/responses/Conflict"
+            "description": "Nothing was done. `data.code` `request_in_progress`: another money request from your business (a send, a verify or a convert) is still running, or the first request with this `Idempotency-Key` is. Money requests run one at a time per business; wait `Retry-After` seconds and send the same request again. `data.code` `request_outcome_unknown`: the first request with this `Idempotency-Key` stopped without an answer and may have gone through. It will never run again under this key: look it up with `GET /v1/payments/by-key/{key}` before you send it again under a new key.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying. Sent with `request_in_progress` only.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "request_in_progress": {
+                    "summary": "Another request is running",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "request_in_progress"
+                      },
+                      "error": [],
+                      "message": "Another request from your business is still being processed. Nothing was done. Try again in a moment."
+                    }
+                  },
+                  "request_outcome_unknown": {
+                    "summary": "The first request with this key stopped without an answer",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "request_outcome_unknown"
+                      },
+                      "error": [],
+                      "message": "The first request with this Idempotency-Key stopped without an answer and may have gone through. It will not run again under this key. Look it up with GET /v1/payments/by-key/{key} before sending it again with a new key."
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -4878,6 +4919,48 @@
           },
           "422": {
             "$ref": "#/components/responses/Validation"
+          },
+          "409": {
+            "description": "Nothing was done. `data.code` `request_in_progress`: another money request from your business (a send, a verify or a convert) is still running, or the first request with this `Idempotency-Key` is. Money requests run one at a time per business; wait `Retry-After` seconds and send the same request again. `data.code` `request_outcome_unknown`: the first request with this `Idempotency-Key` stopped without an answer and may have gone through. It will never run again under this key: look it up with `GET /v1/payments/by-key/{key}` before you send it again under a new key.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying. Sent with `request_in_progress` only.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "request_in_progress": {
+                    "summary": "Another request is running",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "request_in_progress"
+                      },
+                      "error": [],
+                      "message": "Another request from your business is still being processed. Nothing was done. Try again in a moment."
+                    }
+                  },
+                  "request_outcome_unknown": {
+                    "summary": "The first request with this key stopped without an answer",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "request_outcome_unknown"
+                      },
+                      "error": [],
+                      "message": "The first request with this Idempotency-Key stopped without an answer and may have gone through. It will not run again under this key. Look it up with GET /v1/payments/by-key/{key} before sending it again with a new key."
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -4885,7 +4968,7 @@
     "/v1/transactions": {
       "get": {
         "summary": "List transactions",
-        "description": "Retrieve a paginated list of transactions for the entity. Supports filtering by customer, sorting, and optional CSV export.",
+        "description": "Your business's own transactions, a page at a time, newest first. Payouts sent with an API key, and their reversals, are not in this list: list them with `GET /v1/customers/payouts`, or look one up with `GET /v1/transactions/{id}`. This list takes no customer: one customer's transactions are `GET /v1/customers/{customer_id}/transactions`.",
         "operationId": "listTransactions",
         "tags": [
           "Transaction"
@@ -4895,7 +4978,7 @@
             "name": "page",
             "in": "query",
             "required": false,
-            "description": "Page number (0-indexed)",
+            "description": "Page number, from 0. Default `0`.",
             "schema": {
               "type": "integer"
             },
@@ -4905,55 +4988,38 @@
             "name": "size",
             "in": "query",
             "required": false,
-            "description": "Number of items per page",
+            "description": "Items per page. Default `10`, at most `100`; a larger value is ignored and you get 10.",
             "schema": {
-              "type": "integer"
+              "type": "integer",
+              "maximum": 100
             },
-            "example": 20
+            "example": 50
           },
           {
             "name": "sort",
             "in": "query",
             "required": false,
-            "description": "Sort field and direction",
+            "description": "`-created_at` (newest first, the default) or `created_at` (oldest first).",
             "schema": {
               "type": "string"
-            }
+            },
+            "example": "-created_at"
           },
           {
             "name": "filters",
             "in": "query",
             "required": false,
-            "description": "Filter expression",
+            "description": "A JSON array of `[field, operator, value]` conditions, all of which must match, URL-encoded. Fields: `transactions.created_at`, `transactions.amount`, `transactions.status`, `transactions.type`, `transactions.ref`, `transactions.uid` (the `id`). Operators: `=`, `<`, `<=`, `>`, `>=`, `IN` (an array value), `LIKE` or `ILIKE` (part of the text, ignoring case). `status` and `type` take numbers (see Viewing Transactions). Dates must be `YYYY-MM-DD` or RFC 3339, such as `2026-11-01T00:00:00+01:00`. A condition on any other field is ignored without an error.",
             "schema": {
               "type": "string"
-            }
+            },
+            "example": "[[\"transactions.created_at\",\">=\",\"2026-11-01T00:00:00Z\"],[\"transactions.status\",\"=\",2]]"
           },
           {
             "name": "export",
             "in": "query",
             "required": false,
-            "description": "Set to export results as CSV",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "customer_id",
-            "in": "query",
-            "required": false,
-            "description": "Our customer id, or your own `reference` for the customer.",
-            "schema": {
-              "type": "string"
-            },
-            "example": "43a2b75e-5c59-429e-872a-2a54c7b17e34"
-          },
-          {
-            "name": "customer_reference",
-            "in": "query",
-            "required": false,
-            "description": "Your own id for the customer. Send this or `customer_id`, not both.",
-            "example": "CUST-10293",
+            "description": "Any value: return every matching transaction (not one page) as a CSV file, base64-encoded in `data`.",
             "schema": {
               "type": "string"
             }
@@ -4961,7 +5027,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Transactions retrieved successfully (or CSV when export is set)",
+            "description": "A page of transactions, or the CSV when `export` is set",
             "content": {
               "application/json": {
                 "schema": {
@@ -4971,75 +5037,137 @@
                       "type": "boolean"
                     },
                     "data": {
-                      "type": "object",
-                      "properties": {
-                        "items": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string"
-                              },
-                              "ref": {
-                                "type": "string"
-                              },
-                              "amount": {
-                                "type": "string"
-                              },
-                              "fee": {
-                                "type": "string"
-                              },
-                              "type": {
-                                "type": "string"
-                              },
-                              "status": {
-                                "type": "string"
-                              },
-                              "entry": {
-                                "type": "string"
-                              },
-                              "message": {
-                                "type": "string"
-                              },
-                              "created_at": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "wallet": {
-                                "type": "object"
-                              },
-                              "payment_transfer": {
-                                "type": "object"
+                      "description": "A page of transactions; with `export`, a base64 string holding the CSV.",
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "description": "The transaction's id, a UUID. Use it with Get transaction and Generate receipt."
+                                  },
+                                  "ref": {
+                                    "type": "string",
+                                    "description": "Platnova's reference. For a payout, the `transaction_ref` Send Payment returned."
+                                  },
+                                  "amount": {
+                                    "type": "string",
+                                    "description": "In the wallet's currency."
+                                  },
+                                  "fee": {
+                                    "type": "string"
+                                  },
+                                  "type": {
+                                    "type": "string",
+                                    "description": "What moved the money, e.g. `send_payment` (a payout), `reversal`, `deposit`, `receive_payment`, `stamp_duty`."
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "pending",
+                                      "processing",
+                                      "success",
+                                      "failed",
+                                      "cancelled",
+                                      "partially_completed",
+                                      "pending_approval",
+                                      "reversed",
+                                      "under_review"
+                                    ]
+                                  },
+                                  "entry": {
+                                    "type": "string",
+                                    "enum": [
+                                      "credit",
+                                      "debit"
+                                    ]
+                                  },
+                                  "message": {
+                                    "type": "string"
+                                  },
+                                  "flagged": {
+                                    "type": "boolean",
+                                    "description": "`true` when our checks marked this transaction for review."
+                                  },
+                                  "created_at": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  "charges": {
+                                    "type": "object",
+                                    "description": "Payouts: what the payment cost.",
+                                    "properties": {
+                                      "fee": {
+                                        "type": "number"
+                                      },
+                                      "vat": {
+                                        "type": "number"
+                                      },
+                                      "vat_rate": {
+                                        "type": "number"
+                                      },
+                                      "stamp_duty": {
+                                        "type": "number"
+                                      },
+                                      "total": {
+                                        "type": "number"
+                                      }
+                                    }
+                                  },
+                                  "stamp_duty_transaction_id": {
+                                    "type": "string",
+                                    "description": "Payouts that carried stamp duty: the `id` of the separate `stamp_duty` transaction."
+                                  },
+                                  "wallet": {
+                                    "type": "object"
+                                  },
+                                  "wallet_event": {
+                                    "type": "object",
+                                    "description": "The wallet movement this transaction made."
+                                  },
+                                  "payment_transfer": {
+                                    "type": "object",
+                                    "description": "Payouts: the recipient details and the amount they receive."
+                                  }
+                                }
                               }
+                            },
+                            "page": {
+                              "type": "integer"
+                            },
+                            "size": {
+                              "type": "integer"
+                            },
+                            "max_page": {
+                              "type": "integer"
+                            },
+                            "total_pages": {
+                              "type": "integer"
+                            },
+                            "total": {
+                              "type": "integer"
+                            },
+                            "last": {
+                              "type": "boolean"
+                            },
+                            "first": {
+                              "type": "boolean"
+                            },
+                            "visible": {
+                              "type": "integer"
                             }
                           }
                         },
-                        "page": {
-                          "type": "integer"
-                        },
-                        "size": {
-                          "type": "integer"
-                        },
-                        "max_page": {
-                          "type": "integer"
-                        },
-                        "total_pages": {
-                          "type": "integer"
-                        },
-                        "total": {
-                          "type": "integer"
-                        },
-                        "last": {
-                          "type": "boolean"
-                        },
-                        "first": {
-                          "type": "boolean"
-                        },
-                        "visible": {
-                          "type": "integer"
+                        {
+                          "type": "string",
+                          "description": "With `export`: the CSV, base64-encoded."
                         }
-                      }
+                      ]
                     },
                     "error": {
                       "type": "array",
@@ -5055,27 +5183,28 @@
                   "data": {
                     "items": [
                       {
-                        "id": "trx_43a2b75e-5c59-429e-872a-2a54c7b17e34",
-                        "ref": "BTRNSF7HeRoy4CRl6hcOOqAzwAeo0WLLMMbtQ2",
-                        "amount": "100.50",
-                        "fee": "10.00",
-                        "type": "transfer",
+                        "id": "43a2b75e-5c59-429e-872a-2a54c7b17e34",
+                        "ref": "UTR_7HeRoy4CRl6hcOOqAzwAeo0WLLMMbt",
+                        "amount": "5000.00",
+                        "fee": "10.75",
+                        "type": "send_payment",
                         "status": "success",
                         "entry": "debit",
-                        "message": "Bank transfer to John Doe",
-                        "created_at": "2026-01-30T14:22:00Z",
+                        "message": "Transfer to Jane Smith",
+                        "flagged": false,
+                        "created_at": "2026-11-03T09:15:02Z",
                         "wallet": {},
                         "payment_transfer": {}
                       }
                     ],
                     "page": 0,
-                    "size": 20,
-                    "max_page": 5,
-                    "total_pages": 6,
+                    "size": 10,
+                    "max_page": 11,
+                    "total_pages": 12,
                     "total": 112,
                     "last": false,
                     "first": true,
-                    "visible": 20
+                    "visible": 10
                   },
                   "error": [],
                   "message": "operation was successful"
@@ -5084,11 +5213,19 @@
             }
           },
           "400": {
-            "description": "Bad request",
+            "description": "Bad request. `data.code` `customer_transactions_elsewhere`: you sent `customer_id` or `customer_reference`, which this list does not take; use `GET /v1/customers/{customer_id}/transactions`.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "status": false,
+                  "data": {
+                    "code": "customer_transactions_elsewhere"
+                  },
+                  "error": [],
+                  "message": "this list is your business's own transactions and takes no customer; for one customer's, use GET /v1/customers/{customer_id}/transactions"
                 }
               }
             }
@@ -5109,11 +5246,11 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "description": "Transaction UID",
+            "description": "The transaction's `id`, a UUID.",
             "schema": {
               "type": "string"
             },
-            "example": "trx_43a2b75e-5c59-429e-872a-2a54c7b17e34"
+            "example": "43a2b75e-5c59-429e-872a-2a54c7b17e34"
           }
         ],
         "responses": {
@@ -6319,11 +6456,11 @@
                     "data": [
                       {
                         "name": "Access Bank",
-                        "code": "044"
+                        "code": "000014"
                       },
                       {
                         "name": "GTBank",
-                        "code": "058"
+                        "code": "000013"
                       },
                       {
                         "name": "OPay",
@@ -6338,7 +6475,7 @@
             }
           },
           "400": {
-            "description": "Bad request (e.g. unknown country or bank code, provider unavailable)",
+            "description": "The list could not be read (an unsupported country, or our provider did not answer). The message is always the generic one; try again, and contact support if it persists. In the sandbox only `NG` has a bank list.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6353,7 +6490,7 @@
     "/v1/banks/{country_code}/{bank_code}": {
       "get": {
         "summary": "List bank branches",
-        "description": "Branches of a bank, for countries whose transfers need a branch_code (Ghana and Kenya do; Nigeria does not). The branch code goes into info.branch_code on the send request.",
+        "description": "Branches of a bank, for Ghanaian bank transfers, which need a `branch_code`. Nigeria does not use branches. Send the chosen branch's `branch_code` in `info.branch_code` on Send Payment.",
         "operationId": "listBankBranches",
         "tags": [
           "Bank"
@@ -6363,10 +6500,10 @@
             "name": "country_code",
             "in": "path",
             "required": true,
-            "description": "ISO 3166-1 alpha-2 country code, e.g. NG, GH, KE",
+            "description": "ISO 3166-1 alpha-2 country code, e.g. `GH`.",
             "schema": {
               "type": "string",
-              "example": "NG"
+              "example": "GH"
             }
           },
           {
@@ -6382,7 +6519,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Branches retrieved successfully",
+            "description": "Branches retrieved successfully. Read `branch_code` and `branch_name`; the other fields are not always present.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6445,7 +6582,7 @@
             }
           },
           "400": {
-            "description": "Bad request (e.g. unknown country or bank code, provider unavailable)",
+            "description": "The branches could not be read (a bank code not in the bank list, or our provider did not answer).",
             "content": {
               "application/json": {
                 "schema": {
@@ -6460,7 +6597,7 @@
     "/v1/banks/verify": {
       "post": {
         "summary": "Verify a bank account",
-        "description": "Resolves an account number at a bank to the account holder's name so you can show it before sending. Call this before every bank transfer; a wrong bank_code or account number is refused here rather than after the money has moved.",
+        "description": "Resolves an account number at a bank to the account holder's name so you can show it before sending. Call this before every bank transfer; a wrong bank_code or account number is refused here rather than after the money has moved. Limited to 120 requests a minute per business; more are refused with 429.",
         "operationId": "verifyBankAccount",
         "tags": [
           "Bank"
@@ -6484,7 +6621,7 @@
                   "bank_code": {
                     "type": "string",
                     "description": "From the bank list",
-                    "example": "044"
+                    "example": "000014"
                   },
                   "country_code": {
                     "type": "string",
@@ -6544,9 +6681,9 @@
                     "data": {
                       "account_number": "0123456789",
                       "account_name": "ADAEZE OBI",
-                      "bank_code": "044",
+                      "bank_code": "000014",
                       "bank_status": {
-                        "bank_code": "044",
+                        "bank_code": "000014",
                         "bank_name": "Access Bank",
                         "level": "green",
                         "message": "Transfers to Access Bank usually arrive in under a minute.",
@@ -6570,6 +6707,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "More than 120 requests in a minute from your business. Wait and try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -6577,7 +6724,7 @@
     "/v1/banks/suggest": {
       "post": {
         "summary": "Suggest banks for an account number",
-        "description": "When you have an account number but not the bank: returns banks we have previously paid this account number through. A hint, not a lookup; still call verify with the code you pick.",
+        "description": "When you have an account number but not the bank. For a Nigerian number we ask the likeliest banks for the account holder's name: those your business has paid this number through before, then those whose code fits the number. A bank that confirmed the account comes first, with `resolved: true` and `account_name`; the other entries are banks your business has paid this number through before. The list can be empty; still call verify with the code you pick. For another country you get your own payment history only. Limited to 30 requests a minute per business; more are refused with 429.",
         "operationId": "suggestBanks",
         "tags": [
           "Bank"
@@ -6595,6 +6742,11 @@
                   "account_number": {
                     "type": "string",
                     "example": "0123456789"
+                  },
+                  "country_code": {
+                    "type": "string",
+                    "description": "ISO 3166-1 alpha-2. Optional; absent means `NG`.",
+                    "example": "NG"
                   }
                 }
               }
@@ -6622,6 +6774,14 @@
                           },
                           "bank_name": {
                             "type": "string"
+                          },
+                          "account_name": {
+                            "type": "string",
+                            "description": "The account holder's name, when this bank confirmed the account."
+                          },
+                          "resolved": {
+                            "type": "boolean",
+                            "description": "`true` when this bank confirmed the account. Absent otherwise."
                           }
                         }
                       }
@@ -6638,8 +6798,14 @@
                     "status": true,
                     "data": [
                       {
-                        "bank_code": "058",
-                        "bank_name": "GTBank"
+                        "bank_code": "000013",
+                        "bank_name": "GTBank",
+                        "account_name": "JANE SMITH",
+                        "resolved": true
+                      },
+                      {
+                        "bank_code": "100004",
+                        "bank_name": "OPay"
                       }
                     ],
                     "error": [],
@@ -6650,7 +6816,17 @@
             }
           },
           "400": {
-            "description": "Bad request (e.g. unknown country or bank code, provider unavailable)",
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "More than 30 requests in a minute from your business. Wait and try again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8195,6 +8371,652 @@
           }
         }
       }
+    },
+    "/v1/payments/quote": {
+      "post": {
+        "summary": "Quote a payment",
+        "description": "Prices a payment exactly as Send Payment would, without sending anything: the fee, the VAT on it, the stamp duty, what the recipient receives, the rate and the arrival estimate. The same body as Send Payment. A quote is not held: the send prices again when you make it. Refusals are the ones Send Payment would give.",
+        "operationId": "quotePayment",
+        "tags": [
+          "Payment"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "from_amount",
+                  "from_wallet_id",
+                  "to_currency",
+                  "payment_method",
+                  "info"
+                ],
+                "properties": {
+                  "from_amount": {
+                    "type": "number",
+                    "description": "As on Send Payment."
+                  },
+                  "from_wallet_id": {
+                    "type": "string"
+                  },
+                  "to_currency": {
+                    "type": "string"
+                  },
+                  "payment_method": {
+                    "type": "string"
+                  },
+                  "info": {
+                    "type": "object",
+                    "description": "As on Send Payment."
+                  }
+                }
+              },
+              "example": {
+                "from_amount": 50000,
+                "from_wallet_id": "43a2b75e-5c59-429e-872a-2a54c7b17e37",
+                "to_currency": "NGN",
+                "payment_method": "bank_transfer",
+                "info": {
+                  "account_number": "0123456789",
+                  "bank_code": "000013",
+                  "account_name": "Jane Smith"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The price. Amounts are decimal strings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "from_currency": {
+                          "type": "string",
+                          "description": "Upper case."
+                        },
+                        "to_currency": {
+                          "type": "string",
+                          "description": "Upper case."
+                        },
+                        "from_amount": {
+                          "type": "string",
+                          "description": "The send's debit: the amount, plus the fee and VAT when you pay them (one currency)."
+                        },
+                        "to_amount": {
+                          "type": "string",
+                          "description": "What the recipient receives."
+                        },
+                        "total_debit": {
+                          "type": "string",
+                          "description": "Everything that leaves your wallet: `from_amount` and the stamp duty."
+                        },
+                        "charges": {
+                          "type": "object",
+                          "properties": {
+                            "fee": {
+                              "type": "string",
+                              "description": "Our fee, in `fee_currency`."
+                            },
+                            "vat": {
+                              "type": "string",
+                              "description": "VAT on the fee, in `fee_currency`."
+                            },
+                            "vat_rate": {
+                              "type": "string",
+                              "description": "Percent."
+                            },
+                            "fee_currency": {
+                              "type": "string",
+                              "description": "Your wallet's currency within one currency; the recipient's currency across currencies."
+                            },
+                            "stamp_duty": {
+                              "type": "string",
+                              "description": "The levy debited beside the payment, `0.00` when none applies."
+                            },
+                            "stamp_duty_currency": {
+                              "type": "string"
+                            },
+                            "sender_total": {
+                              "type": "string",
+                              "description": "What you pay on top of the amount, in your wallet's currency: stamp duty and any fee and VAT charged to you."
+                            },
+                            "recipient_total": {
+                              "type": "string",
+                              "description": "Fee and VAT taken from what the recipient receives, in their currency. `0.00` when you pay them."
+                            },
+                            "total": {
+                              "type": "string",
+                              "description": "Kept for older clients. Read `sender_total` and `recipient_total`."
+                            }
+                          }
+                        },
+                        "rate": {
+                          "type": "string",
+                          "description": "`to_currency` per one `from_currency`, when the payment converts."
+                        },
+                        "arrival": {
+                          "type": "object",
+                          "description": "When the payment is expected to arrive."
+                        },
+                        "duration": {
+                          "type": "string",
+                          "description": "The arrival estimate as text."
+                        },
+                        "enough_balance": {
+                          "type": "boolean",
+                          "description": "Whether the wallet holds `total_debit` now."
+                        },
+                        "bank_status": {
+                          "$ref": "#/components/schemas/BankStatus"
+                        }
+                      }
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "status": true,
+                  "data": {
+                    "from_currency": "NGN",
+                    "to_currency": "NGN",
+                    "from_amount": "50010.75",
+                    "to_amount": "50000.00",
+                    "total_debit": "50060.75",
+                    "charges": {
+                      "fee": "10.00",
+                      "vat": "0.75",
+                      "vat_rate": "7.50",
+                      "fee_currency": "NGN",
+                      "stamp_duty": "50.00",
+                      "stamp_duty_currency": "NGN",
+                      "total": "60.75",
+                      "sender_total": "60.75",
+                      "recipient_total": "0.00"
+                    },
+                    "enough_balance": true
+                  },
+                  "error": [],
+                  "message": "operation was successful"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused, as Send Payment would refuse it (for example an amount that would leave the recipient less than 1 after the fee).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          }
+        }
+      }
+    },
+    "/v1/transactions/{id}": {
+      "get": {
+        "summary": "Get transaction",
+        "description": "One of your business's transactions by its `id`, including payouts you sent with an API key and their reversals.",
+        "operationId": "getTransaction",
+        "tags": [
+          "Transaction"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The transaction's `id`, a UUID.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "43a2b75e-5c59-429e-872a-2a54c7b17e34"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The transaction",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "The transaction's id, a UUID. Use it with Get transaction and Generate receipt."
+                        },
+                        "ref": {
+                          "type": "string",
+                          "description": "Platnova's reference. For a payout, the `transaction_ref` Send Payment returned."
+                        },
+                        "amount": {
+                          "type": "string",
+                          "description": "In the wallet's currency."
+                        },
+                        "fee": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string",
+                          "description": "What moved the money, e.g. `send_payment` (a payout), `reversal`, `deposit`, `receive_payment`, `stamp_duty`."
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "processing",
+                            "success",
+                            "failed",
+                            "cancelled",
+                            "partially_completed",
+                            "pending_approval",
+                            "reversed",
+                            "under_review"
+                          ]
+                        },
+                        "entry": {
+                          "type": "string",
+                          "enum": [
+                            "credit",
+                            "debit"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "flagged": {
+                          "type": "boolean",
+                          "description": "`true` when our checks marked this transaction for review."
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "charges": {
+                          "type": "object",
+                          "description": "Payouts: what the payment cost.",
+                          "properties": {
+                            "fee": {
+                              "type": "number"
+                            },
+                            "vat": {
+                              "type": "number"
+                            },
+                            "vat_rate": {
+                              "type": "number"
+                            },
+                            "stamp_duty": {
+                              "type": "number"
+                            },
+                            "total": {
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "stamp_duty_transaction_id": {
+                          "type": "string",
+                          "description": "Payouts that carried stamp duty: the `id` of the separate `stamp_duty` transaction."
+                        },
+                        "wallet": {
+                          "type": "object"
+                        },
+                        "wallet_event": {
+                          "type": "object",
+                          "description": "The wallet movement this transaction made."
+                        },
+                        "payment_transfer": {
+                          "type": "object",
+                          "description": "Payouts: the recipient details and the amount they receive."
+                        }
+                      }
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "status": true,
+                  "data": {
+                    "id": "43a2b75e-5c59-429e-872a-2a54c7b17e34",
+                    "ref": "BTRNSF7HeRoy4CRl6hcOOqAzwAeo0WLLMMbtQ2",
+                    "amount": "5000.00",
+                    "fee": "10.75",
+                    "type": "send_payment",
+                    "status": "success",
+                    "entry": "debit",
+                    "message": "Transfer to Jane Smith",
+                    "flagged": false,
+                    "created_at": "2026-11-03T09:15:02Z",
+                    "wallet": {},
+                    "payment_transfer": {}
+                  },
+                  "error": [],
+                  "message": "operation was successful"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "`data.code` `transaction_not_found`: no transaction with this `id` in your business.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "status": false,
+                  "data": {
+                    "code": "transaction_not_found"
+                  },
+                  "error": [],
+                  "message": "We couldn't find that transaction."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/customers/payouts": {
+      "get": {
+        "summary": "List API payouts",
+        "description": "Payouts your business sent with an API key, with their reversals, a page at a time, newest first. These are left out of `GET /v1/transactions`. Takes the same `page`, `size`, `sort`, `filters` and `export` as List transactions.",
+        "operationId": "listApiPayouts",
+        "tags": [
+          "Transaction"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number, from 0. Default `0`.",
+            "schema": {
+              "type": "integer"
+            },
+            "example": 0
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "Items per page. Default `10`, at most `100`; a larger value is ignored and you get 10.",
+            "schema": {
+              "type": "integer",
+              "maximum": 100
+            },
+            "example": 50
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "`-created_at` (newest first, the default) or `created_at` (oldest first).",
+            "schema": {
+              "type": "string"
+            },
+            "example": "-created_at"
+          },
+          {
+            "name": "filters",
+            "in": "query",
+            "required": false,
+            "description": "A JSON array of `[field, operator, value]` conditions, all of which must match, URL-encoded. Fields: `transactions.created_at`, `transactions.amount`, `transactions.status`, `transactions.type`, `transactions.ref`, `transactions.uid` (the `id`). Operators: `=`, `<`, `<=`, `>`, `>=`, `IN` (an array value), `LIKE` or `ILIKE` (part of the text, ignoring case). `status` and `type` take numbers (see Viewing Transactions). Dates must be `YYYY-MM-DD` or RFC 3339, such as `2026-11-01T00:00:00+01:00`. A condition on any other field is ignored without an error.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "[[\"transactions.created_at\",\">=\",\"2026-11-01T00:00:00Z\"],[\"transactions.status\",\"=\",2]]"
+          },
+          {
+            "name": "export",
+            "in": "query",
+            "required": false,
+            "description": "Any value: return every matching transaction (not one page) as a CSV file, base64-encoded in `data`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of payouts, or the CSV when `export` is set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "description": "A page of transactions; with `export`, a base64 string holding the CSV.",
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "description": "The transaction's id, a UUID. Use it with Get transaction and Generate receipt."
+                                  },
+                                  "ref": {
+                                    "type": "string",
+                                    "description": "Platnova's reference. For a payout, the `transaction_ref` Send Payment returned."
+                                  },
+                                  "amount": {
+                                    "type": "string",
+                                    "description": "In the wallet's currency."
+                                  },
+                                  "fee": {
+                                    "type": "string"
+                                  },
+                                  "type": {
+                                    "type": "string",
+                                    "description": "What moved the money, e.g. `send_payment` (a payout), `reversal`, `deposit`, `receive_payment`, `stamp_duty`."
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "pending",
+                                      "processing",
+                                      "success",
+                                      "failed",
+                                      "cancelled",
+                                      "partially_completed",
+                                      "pending_approval",
+                                      "reversed",
+                                      "under_review"
+                                    ]
+                                  },
+                                  "entry": {
+                                    "type": "string",
+                                    "enum": [
+                                      "credit",
+                                      "debit"
+                                    ]
+                                  },
+                                  "message": {
+                                    "type": "string"
+                                  },
+                                  "flagged": {
+                                    "type": "boolean",
+                                    "description": "`true` when our checks marked this transaction for review."
+                                  },
+                                  "created_at": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  "charges": {
+                                    "type": "object",
+                                    "description": "Payouts: what the payment cost.",
+                                    "properties": {
+                                      "fee": {
+                                        "type": "number"
+                                      },
+                                      "vat": {
+                                        "type": "number"
+                                      },
+                                      "vat_rate": {
+                                        "type": "number"
+                                      },
+                                      "stamp_duty": {
+                                        "type": "number"
+                                      },
+                                      "total": {
+                                        "type": "number"
+                                      }
+                                    }
+                                  },
+                                  "stamp_duty_transaction_id": {
+                                    "type": "string",
+                                    "description": "Payouts that carried stamp duty: the `id` of the separate `stamp_duty` transaction."
+                                  },
+                                  "wallet": {
+                                    "type": "object"
+                                  },
+                                  "wallet_event": {
+                                    "type": "object",
+                                    "description": "The wallet movement this transaction made."
+                                  },
+                                  "payment_transfer": {
+                                    "type": "object",
+                                    "description": "Payouts: the recipient details and the amount they receive."
+                                  }
+                                }
+                              }
+                            },
+                            "page": {
+                              "type": "integer"
+                            },
+                            "size": {
+                              "type": "integer"
+                            },
+                            "max_page": {
+                              "type": "integer"
+                            },
+                            "total_pages": {
+                              "type": "integer"
+                            },
+                            "total": {
+                              "type": "integer"
+                            },
+                            "last": {
+                              "type": "boolean"
+                            },
+                            "first": {
+                              "type": "boolean"
+                            },
+                            "visible": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        {
+                          "type": "string",
+                          "description": "With `export`: the CSV, base64-encoded."
+                        }
+                      ]
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "status": true,
+                  "data": {
+                    "items": [
+                      {
+                        "id": "43a2b75e-5c59-429e-872a-2a54c7b17e34",
+                        "ref": "BTRNSF7HeRoy4CRl6hcOOqAzwAeo0WLLMMbtQ2",
+                        "amount": "5000.00",
+                        "fee": "10.75",
+                        "type": "send_payment",
+                        "status": "success",
+                        "entry": "debit",
+                        "message": "Transfer to Jane Smith",
+                        "flagged": false,
+                        "created_at": "2026-11-03T09:15:02Z",
+                        "wallet": {},
+                        "payment_transfer": {}
+                      }
+                    ],
+                    "page": 0,
+                    "size": 10,
+                    "max_page": 11,
+                    "total_pages": 12,
+                    "total": 112,
+                    "last": false,
+                    "first": true,
+                    "visible": 10
+                  },
+                  "error": [],
+                  "message": "operation was successful"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -8807,7 +9629,7 @@
           "from_amount": {
             "type": "number",
             "minimum": 0.01,
-            "description": "Amount to send (source currency)"
+            "description": "Amount to send, in the currency of `from_wallet_id`. Within one currency the fee and its VAT are debited on top of it; across currencies they come out of what the recipient receives."
           },
           "from_wallet_id": {
             "type": "string",
@@ -8815,15 +9637,25 @@
           },
           "to_currency": {
             "type": "string",
-            "description": "Destination currency (e.g. NGN, USD)"
+            "description": "Destination currency, e.g. `NGN`, `USD`, `GHS`. When it differs from the wallet's currency the amount is converted."
           },
           "payment_method": {
             "type": "string",
-            "description": "One of: card, bank_transfer, mobile_money, wallet, tag_transfer, defi, revolut, paypal, cashapp, zelle, ussd"
+            "description": "How the recipient is paid: `bank_transfer`, `mobile_money`, `tag_transfer` (a Platnova Nova Tag), `crypto`, `revolut`, `paypal`, `cashapp` or `zelle`. Which ones a currency offers is listed in Sending Payments.",
+            "enum": [
+              "bank_transfer",
+              "mobile_money",
+              "tag_transfer",
+              "crypto",
+              "revolut",
+              "paypal",
+              "cashapp",
+              "zelle"
+            ]
           },
           "info": {
             "type": "object",
-            "description": "Recipient details; required fields depend on payment_method (e.g. account_number, bank_code, account_name for bank_transfer; tag_id for tag_transfer)"
+            "description": "Recipient details. The fields depend on `to_currency` and `payment_method`, for example `account_number`, `bank_code` and `account_name` for an NGN bank transfer; `account_number`, `routing_number`, `beneficiary_name` and an address for a USD wire; `phone_number` and `beneficiary_name` for mobile money; `tag_id` for a tag transfer. See the table in Sending Payments. A missing field is refused with 422 naming it."
           },
           "is_save_to_beneficiary": {
             "type": "boolean",
@@ -8831,7 +9663,7 @@
           },
           "reference": {
             "type": "string",
-            "description": "Your own unique id for this payment. A reference can be used once per business: resending one already used is refused with `data.code` `duplicate_reference` and nothing is sent. Use it to look the payment up with Verify Payment if the send times out.",
+            "description": "Your own unique id for this payment. A reference can be used once per business, whatever became of the payment: resending one already used is refused with `data.code` `duplicate_reference` and nothing is sent, even if the first payment failed. Use it to look the payment up with Verify Payment if the send times out.",
             "example": "INV-2026-0042"
           },
           "document": {
@@ -8851,29 +9683,43 @@
               },
               "schedule_date": {
                 "type": "string",
-                "description": "ISO datetime for scheduled (e.g. 2006-01-02T15:04:05Z)"
+                "description": "`scheduled` only, required: when to send, e.g. `2026-12-24T09:00:00Z`."
               },
               "start_date": {
                 "type": "string",
-                "description": "For recurring: first run date"
+                "description": "`recurring` only, required: the first run, e.g. `2027-01-01T09:00:00Z`."
               },
               "frequency": {
                 "type": "string",
-                "description": "For recurring: e.g. daily, weekly, monthly"
+                "enum": [
+                  "daily",
+                  "weekly",
+                  "bi-weekly",
+                  "monthly",
+                  "yearly"
+                ],
+                "description": "`recurring` only, required."
               },
               "end": {
                 "type": "object",
                 "properties": {
                   "mode": {
                     "type": "string",
-                    "description": "date or occurences"
+                    "enum": [
+                      "date",
+                      "occurences"
+                    ],
+                    "description": "`date`: stop after `value`, a date in the same format. `occurences` (spelled this way): stop after `value` runs, a whole number above 0."
                   },
                   "value": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "A date such as `2027-06-30T09:00:00Z`, or a count such as `\"6\"`, by `mode`."
                   }
-                }
+                },
+                "description": "`recurring` only, required: when the series stops."
               }
-            }
+            },
+            "description": "When the payment runs. Defaults to `instant`. Dates are UTC, exactly `YYYY-MM-DDTHH:MM:SSZ`, and must be in the future."
           },
           "approver": {
             "type": "string",
@@ -9452,18 +10298,19 @@
           },
           "currency": {
             "type": "string",
-            "description": "Uppercase."
+            "description": "Uppercase. For a payout, your wallet's currency."
           },
           "amount": {
             "type": "number",
-            "description": "What you were credited (checkout) or sent (payout)."
+            "description": "Checkout: what you were credited. Payout: the amount you sent, in `currency` (your wallet's), before the fee. On a cross-currency payout this is not what the recipient received."
           },
           "paid_amount": {
             "type": "number",
             "description": "Checkout and customer payments: what the payer sent."
           },
           "fee": {
-            "type": "number"
+            "type": "number",
+            "description": "Payout: the fee and VAT debited from your wallet on top of `amount`. `0` on a cross-currency payout, where the fee comes out of what the recipient receives instead."
           },
           "type": {
             "type": "string",
