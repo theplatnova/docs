@@ -16,4 +16,8 @@ Only your own business's payments are found. A payout answers with both referenc
 
 A customer's payment into a virtual account returns `customer_id`, `customer_reference`, `reference` (your order's or account's), `paid_amount` and, for an order, `expected_amount`. An order nothing has been paid into answers `400` with `data.code` `order_unpaid` and `data.status` `pending` or `expired`.
 
+For a payout, `amount` is what you sent in your wallet's currency, and `fee` is the fee and VAT debited on top of it (`0` on a cross-currency payout, where the fee came out of what the recipient received).
+
+Verify runs one at a time with your sends: while a send from your business is running, Verify can answer `409` `request_in_progress`. Nothing was looked up; try again after `Retry-After` seconds.
+
 Only `status` `success` means paid. `400` with `data.code` `payment_not_found` means no such payment exists for your business: for a payout, it was never created, so you can safely resend with the same `reference`. See [Verifying a payment](/payments/verification).

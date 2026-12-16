@@ -1,0 +1,10 @@
+---
+title: "Get Settlement"
+openapi: "GET /v1/settlements/{id}"
+---
+
+## Overview
+
+One settlement, with `payments` (how many payments it holds) and `fees` (the fees taken on them). `wallet` is present only when the settlement pays into a wallet other than your default one for its currency.
+
+Another business's settlement id answers `404`, as an unknown one does.

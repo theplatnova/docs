@@ -20,7 +20,7 @@ curl -X POST https://api.platnova.com/v1/payments/send \
     "payment_method": "bank_transfer",
     "info": {
       "account_number": "0123456789",
-      "bank_code": "058",
+      "bank_code": "000013",
       "account_name": "Jane Smith"
     },
     "reference": "INV-2026-0042",
@@ -32,28 +32,28 @@ curl -X POST https://api.platnova.com/v1/payments/send \
 
 ### Required Fields
 
-- **from_amount** – Amount to send (source currency)
+- **from_amount** – Amount to send, in the currency of `from_wallet_id`. See [Fees](#fees) for what is debited on top of it.
 - **from_wallet_id** – Wallet ID to debit from
-- **to_currency** – Destination currency (e.g. NGN, USD)
-- **payment_method** – One of: `bank_transfer`, `card`, `mobile_money`, `wallet`, `tag_transfer`, `defi`, `revolut`, `paypal`, `cashapp`, `zelle`
-- **info** – Recipient details; required fields depend on `payment_method` (e.g. for `bank_transfer`: `account_number`, `bank_code`, `account_name`; for `tag_transfer`: `tag_id`)
+- **to_currency** – Destination currency (e.g. NGN, USD). When it differs from the wallet's currency, the amount is converted.
+- **payment_method** – One of `bank_transfer`, `mobile_money`, `tag_transfer`, `crypto`, `revolut`, `paypal`, `cashapp`, `zelle`. Which ones a currency offers is in [Payment methods](#payment-methods).
+- **info** – Recipient details. The fields depend on `to_currency` and `payment_method`: see [Recipient details](#recipient-details-info).
 
 ### Optional Fields
 
-- **reference** – Your own unique id for this payment, such as your invoice or payout id. Strongly recommended. Each reference can be used once: a second send with the same reference is refused, so the same payment is never sent twice. You can look the payment up by it with [Verify Payment](/payments/verification).
-- **payment_type** – `instant`, `scheduled`, or `recurring` (default: instant)
+- **reference** – Your own unique id for this payment, such as your invoice or payout id. Strongly recommended. Each reference can be used once, whatever became of the payment: a second send with the same reference is refused, so the same payment is never sent twice. You can look the payment up by it with [Verify Payment](/payments/verification).
+- **payment_type** – `instant`, `scheduled`, or `recurring` (default: instant). See [Scheduled and recurring payments](#scheduled-and-recurring-payments).
 - **is_save_to_beneficiary** – Save recipient as beneficiary
 
 ## Finding the bank_code
 
-`bank_code` is not a CBN or SWIFT code; it is the code our payment provider uses for that bank in that country. Get it from [List banks](/api-reference/banks/list) for the recipient's country, and use it as-is:
+`bank_code` is not a CBN or SWIFT code; it is the code our payment provider uses for that bank in that country. For a Nigerian bank it can differ from the three-digit CBN code (`058`) you may hold. Get it from [List banks](/api-reference/banks/list) for the recipient's country, and use it as-is:
 
 1. `GET /v1/banks/{country_code}` lists every bank with its `code`.
-2. For Ghana and Kenya, `GET /v1/banks/{country_code}/{bank_code}` lists branches; pass the chosen `branch_code` in `info.branch_code`.
+2. For Ghanaian bank transfers, `GET /v1/banks/GH/{bank_code}` lists the bank's branches; pass the chosen `branch_code` in `info.branch_code`. Nigeria does not use branches, and Kenya is paid by mobile money only.
 3. `POST /v1/banks/verify` resolves the account number to the holder's name before you send.
-4. If you only have an account number, `POST /v1/banks/suggest` returns banks we have paid it through before.
+4. If you only have a Nigerian account number, `POST /v1/banks/suggest` returns the likely banks, and the account holder's name when a bank confirms it.
 
-Cache the bank list for at most a day. All four endpoints need your API key.
+Cache the bank list for at most a day. All four endpoints need your API key. Verify allows 120 requests a minute per business, and suggest 30; more are refused with `429`.
 
 ## Payment Response
 
@@ -79,7 +79,7 @@ Cache the bank list for at most a day. All four endpoints need your API key.
 
 ## Duplicate references
 
-Sending a `reference` you already used is refused with `400`, and nothing is sent. `data.transaction_ref` is the payment that already has that reference:
+Sending a `reference` you already used is refused with `400`, and nothing is sent. This is so whatever became of the first payment, even if it failed: to retry a failed payout, send it with a new `reference`. `data.transaction_ref` is the payment that already has that reference:
 
 ```json
 {
@@ -111,6 +111,8 @@ curl -X POST https://api.platnova.com/v1/payments/verify \
 
 Treat anything other than `success` as not paid. See [Verifying a payment](/payments/verification#response-a-payout) for the full response.
 
+A recurring payment answers Send Payment with the status of the recurring payment, not of a transfer: `active`, or `pending_approval`.
+
 ## Handling timeouts
 
 If your send request times out, you don't know whether the payment was created. Don't send a new payment with a new reference; use your reference to find out:
@@ -134,27 +136,79 @@ Any other error from verify (for example `something went wrong, please contact s
 
 ### With an `Idempotency-Key`
 
-You can also send an `Idempotency-Key` header with every payout. After a timeout, retry with the **same key and the same body**: if the first request finished you get its answer and nothing is sent again, and if it is still running you get `409 request_in_progress` (wait for `Retry-After`). Or look it up with [`GET /v1/payments/by-key/{key}`](/api-reference/payments/by-key): `payment.ref` is the `transaction_ref` you missed, and `nothing_created: true` means nothing was sent. See [Retrying safely](/errors#retrying-safely).
+You can also send an `Idempotency-Key` header with every payout. After a timeout, retry with the **same key and the same body**:
+
+- If the first request finished, you get its answer and nothing is sent again.
+- If it is still running, you get `409 request_in_progress`. Wait for `Retry-After` and retry.
+- If it stopped without an answer, you get `409 request_outcome_unknown`, with no `Retry-After`. It may have gone through, and it will never run again under this key. Look it up with [`GET /v1/payments/by-key/{key}`](/api-reference/payments/by-key) before you send it again under a **new** key.
+
+`GET /v1/payments/by-key/{key}` works at any time: `payment.ref` is the `transaction_ref` you missed, and `nothing_created: true` means nothing was sent. See [Retrying safely](/errors#retrying-safely).
+
+## One money request at a time
+
+Send Payment, Verify Payment and convert run one at a time for your business. A second one that arrives while the first is still running is refused with `409` and `data.code` `request_in_progress`, and a `Retry-After` header (in seconds). Nothing was done: send the same request again after the wait.
+
+So don't send payouts in parallel; send them one after another. Polling Verify Payment while a send is running can get the same `409`; treat it as "try again shortly", not as an answer about the payment.
+
+## Scheduled and recurring payments
+
+`payment_type` says when a payment runs. Dates are in UTC, exactly `YYYY-MM-DDTHH:MM:SSZ` (for example `2026-12-24T09:00:00Z`), and must be in the future.
+
+- **instant** (default): sent now.
+- **scheduled**: sent once at `schedule_date`.
+- **recurring**: sent from `start_date`, at a `frequency` of `daily`, `weekly`, `bi-weekly`, `monthly` or `yearly`, until `end`. `end.mode` is `date` (`end.value` is the last date, same format) or `occurences` (spelled this way; `end.value` is the number of runs, such as `"6"`).
+
+```json
+"payment_type": {
+  "type": "recurring",
+  "start_date": "2027-01-01T09:00:00Z",
+  "frequency": "monthly",
+  "end": { "mode": "occurences", "value": "6" }
+}
+```
 
 ## Payment Methods
 
-The API supports multiple payment methods; pass `payment_method` and the matching `info` shape:
+Which `payment_method` you can use depends on `to_currency`:
 
-| Method | Description | Example info fields |
-|--------|-------------|---------------------|
-| **bank_transfer** | Bank transfers (NGN, USD, etc.); ACH, RTP, wire for USD | `account_number`, `bank_code`, `account_name` |
-| **card** | Card payments | Card-specific recipient details |
-| **mobile_money** | Mobile money (e.g. Ghana) | Phone, provider, etc. |
-| **tag_transfer** | Wallet-to-wallet transfer | `tag_id` |
-| **wallet** | Wallet payments | Wallet identifier |
-| **defi** | DeFi | Asset, network, address, etc. |
-| **revolut** | Revolut | Revolut recipient details |
-| **paypal** | PayPal | PayPal identifier |
-| **ussd** | USSD | USSD channel details |
-| **cashapp** | Cash App | Cash App identifier |
-| **zelle** | Zelle | Zelle recipient details |
+| `to_currency` | Methods |
+|---|---|
+| NGN | `bank_transfer`, `tag_transfer`, `crypto` |
+| GHS | `bank_transfer`, `mobile_money`, `tag_transfer` |
+| KES, UGX, TZS, RWF | `mobile_money`, `tag_transfer` |
+| USD | `bank_transfer`, `tag_transfer`, `crypto`, `revolut`, `paypal`, `cashapp`, `zelle` |
+| GBP, EUR, CAD | `bank_transfer`, `tag_transfer`, `crypto`, `revolut`, `paypal` |
+| AUD, AED, ZAR, CNY, CHF, TRY, MYR, HKD, SAR, MAD, INR, SGD, DKK, QAR, PLN | `bank_transfer`, `tag_transfer`, `crypto` |
 
-Availability depends on currency and region. See the [Send Payment API](/api-reference/payments/send) for the exact `info` fields per method.
+## Recipient details (`info`)
+
+The fields `info` needs depend on the currency and the method. Send all of the ones listed. Most missing fields are refused with `422` naming the field, before anything is sent.
+
+| `to_currency` and method | Required `info` fields |
+|---|---|
+| NGN `bank_transfer` | `account_number`, `bank_code`, `account_name` |
+| GHS `bank_transfer` | `account_number`, `bank_code`, `branch_code`, `beneficiary_name` |
+| GHS `mobile_money` | `phone_number`, `bank_code`, `beneficiary_name` |
+| KES, UGX, TZS, RWF `mobile_money` | `phone_number`, `beneficiary_name` |
+| USD `bank_transfer` (wire) | `account_number`, `routing_number`, `beneficiary_name`, `street`, `city`, `state`, `postal_code`. For an international wire, send `swift_code` instead of `routing_number`. |
+| GBP `bank_transfer` | `account_number`, `routing_number` (the sort code) or `swift_code`, `beneficiary_name`, `street`, `city`, `postal_code` |
+| EUR `bank_transfer` | `iban`, `beneficiary_name`, `street`, `city`, `postal_code`; `swift_code` optional |
+| AUD `bank_transfer` | `account_number`, `bsb_code` or `swift_code`, `beneficiary_name`, `street`, `city`, `state`, `postal_code` |
+| CAD `bank_transfer` | `account_number`, `swift_code`, `beneficiary_name`, `street`, `city`, `state`, `postal_code` |
+| ZAR `bank_transfer` | `account_number`, `bank_code`, `beneficiary_name`, `recipient_address` |
+| AED `bank_transfer` | `iban`, `swift_code`, `beneficiary_name`, `street`, `city`, `state` |
+| SAR `bank_transfer` | `iban`, `swift_code`, `beneficiary_name`, `street`, `city`, `postal_code` |
+| CHF, TRY, DKK, QAR, PLN, MAD `bank_transfer` | `iban`, `swift_code`, `beneficiary_name` |
+| CNY, MYR, HKD, SGD `bank_transfer` | `account_number`, `swift_code`, `beneficiary_name` |
+| INR `bank_transfer` | `account_number`, `indian_financial_system_code` (IFSC), `beneficiary_name` |
+| Any currency, `tag_transfer` | `tag_id` |
+| `crypto` | `address`, `asset`, `network` |
+| `revolut` | `revtag`, `account_name` |
+| `paypal` | `paypal_id` |
+| `cashapp` | `cashapp_id` |
+| `zelle` | `zelle_id` |
+
+Your business can have its own configuration. If a send is refused with `422`, add the field it names.
 
 ## Payment Limits
 
@@ -165,14 +219,41 @@ Payment limits may apply based on:
 - Payment method
 - Regulatory requirements
 
-## Payment Fees
+## Fees
 
-Fees may apply depending on:
+Your fees are set for your business and depend on the currency, the method and the amount. To see the exact price of a payment before you send it, call [`POST /v1/payments/quote`](/api-reference/payments/quote) with the same body as the send. Nothing is debited.
 
-- Payment amount
-- Currency
-- Payment method
-- Destination country
+How a payment is charged:
+
+- **Within one currency** (the wallet and `to_currency` are the same): the fee and the VAT on it are debited **on top of** `from_amount`. The recipient receives all of `from_amount`.
+- **Across currencies**: `from_amount` is debited and converted. The fee and its VAT are in the recipient's currency and come **out of** what they receive. A payment that would leave the recipient less than 1 after the fee is refused.
+- **Stamp duty (NGN)**: a ₦50 levy on each NGN bank transfer of ₦10,000 or more. It is debited from your wallet as its own transaction, of type `stamp_duty`, beside the payout.
+
+Your wallet must hold the amount, the fee, the VAT and any stamp duty, or the send is refused.
+
+For example, sending ₦50,000 by bank transfer from an NGN wallet, with a ₦10 fee and 7.5% VAT:
+
+| | |
+|---|---|
+| Recipient receives | ₦50,000.00 |
+| Fee | ₦10.00 |
+| VAT on the fee | ₦0.75 |
+| Stamp duty | ₦50.00 |
+| Debited from your wallet | ₦50,060.75 |
+
+Send Payment answers `from_amount` 50000 and `to_amount` 50000; the fee is on the transaction (`fee`, and `charges` on [the transaction](/transactions/viewing#response-shape)), and the stamp duty is a separate transaction.
+
+## Testing in the sandbox
+
+Payouts in the sandbox reach no bank. The cents of the amount the recipient receives choose the outcome:
+
+| Amount ends in | Outcome |
+|---|---|
+| `.01` | Fails after about 5 seconds, and the money is returned |
+| `.02` | Stays `pending` for 2 minutes, then succeeds |
+| Anything else | Succeeds after about 5 seconds |
+
+The `transfer.*` webhooks are sent as in live. In the sandbox only Nigerian banks are listed and verified: `GET /v1/banks/NG` returns test banks, any 10-digit account number at a listed bank verifies as `Sandbox Account` and its last four digits, and `0000000000` is not found. Other countries' bank lists and verification answer `400` in the sandbox. See [Environments](/environments).
 
 ## Best Practices
 

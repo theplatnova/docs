@@ -5,4 +5,6 @@ openapi: "POST /v1/cards/{card_id}/deposit"
 
 ## Overview
 
-Add funds to a specific card. This endpoint allows you to deposit money into a card from your business wallet. The deposit will be processed and the card balance will be updated accordingly.
+Add funds to a card from one of your wallets. Send `currency`, `amount` (a number, not a string) and `wallet_id`; all three are required. The wallet is debited `amount` converted into its own currency, plus the funding fee.
+
+The deposit is asynchronous: the answer has `transaction_status` `processing`. The card is funded when you receive `card.funded`; if the funding fails you receive `card.funding.failed` and the money is back in your wallet. A frozen or terminated card can't be funded. Send an `Idempotency-Key`, so a retry can't fund the card twice. See [Funding & Withdrawals](/card/funding).

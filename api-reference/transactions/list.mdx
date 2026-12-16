@@ -5,4 +5,8 @@ openapi: "GET /v1/transactions"
 
 ## Overview
 
-Retrieve a paginated list of all transactions associated with your account. This endpoint allows you to view transaction history with filtering and sorting options.
+Your business's own transactions, a page at a time, newest first. See [Viewing Transactions](/transactions/viewing) for paging, filters and export.
+
+Payouts you sent with an API key are not in this list. List them with [List API payouts](/api-reference/transactions/payouts), or look one up with [Get transaction](/api-reference/transactions/get).
+
+This list takes no customer: sending `customer_id` or `customer_reference` is refused with `400` `customer_transactions_elsewhere`. For one customer's transactions, use `GET /v1/customers/{customer_id}/transactions`.

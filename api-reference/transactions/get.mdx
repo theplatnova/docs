@@ -1,0 +1,10 @@
+---
+title: "Get Transaction"
+openapi: "GET /v1/transactions/{id}"
+---
+
+## Overview
+
+One transaction by its `id`. This finds every transaction of your business, including payouts you sent with an API key and their reversals, which [List transactions](/api-reference/transactions/list) leaves out.
+
+A transaction that is not your business's answers `404` with `data.code` `transaction_not_found`. To check a payout by its `transaction_ref` or your own `reference`, use [Verify Payment](/api-reference/payments/verify).

@@ -9,4 +9,6 @@ Resolves an account number at a bank to the account holder's name. Show the name
 
 `bank_code` must come from [List banks](/api-reference/banks/list) for the same `country_code`.
 
+Limited to 120 requests a minute per business; more are refused with `429`. In the sandbox only Nigerian accounts can be verified: see [Testing in the sandbox](/payments/sending-payments#testing-in-the-sandbox).
+
 For Nigerian accounts the answer also carries `bank_status`: how transfers to that bank are going right now, or `null` when we don't know. It is the same object [Bank network status](/api-reference/banks/status) returns. If it is `red` or `amber`, tell your customer and let them decide; it never blocks the payout.
