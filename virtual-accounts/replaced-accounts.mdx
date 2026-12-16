@@ -5,14 +5,14 @@ slug: "virtual-accounts/replaced-accounts"
 
 When a bank stops receiving payments for Platnova, each customer account you opened at that bank is given a replacement at another bank. In November 2026 this applies to **PalmPay and Paga**: every PalmPay and Paga customer account gets a **Nombank MFB** account. A PalmPay account that was already given a Paga replacement you were told about keeps it, and that Paga account in turn gets a Nombank one.
 
-You don't need to do anything to keep receiving money. **Money sent to an old account is still credited to your customer's balance**, and you still receive `account.funded` for it. What you do need to do is give each customer their new account number before the cut-over date.
+Until the cut-over date, money sent to an old account is credited as before, and you receive `account.funded` for it. **From the cut-over date, money sent to an old PalmPay account is held for review, not credited**: you receive [`account.deposit.held`](/webhooks/overview#account-deposit-held) instead of `account.funded`. Give each customer their new account number before the cut-over date.
 
 ## What happens, in order
 
 1. **A replacement is opened.** If your customer already has a Nombank account with you, that account becomes the replacement. Otherwise we open one using the BVN or NIN you gave us. You don't receive `account.issued` for a replacement.
 2. **You are told.** You receive one [`account.replaced`](/webhooks/overview#account-replaced) webhook per account, with the old and new numbers and the cut-over date. Your business's Owners and Admins also get an email with the count and the date.
 3. **Before the cut-over date**, the old account is still your customer's default account, and lists show it first. The replacement appears beside it with `replaces` set.
-4. **From the cut-over date**, the old account is no longer listed; its replacement is the customer's default. `GET /v1/virtual-accounts/replacements` and `account.replaced` still name both. The old number keeps receiving payments, credited to your customer as before.
+4. **From the cut-over date**, the old account is no longer listed; its replacement is the customer's default. `GET /v1/virtual-accounts/replacements` and `account.replaced` still name both. A payment to an old PalmPay number is held for review and announced with `account.deposit.held`; a payment to an old Paga number is still credited.
 
 ## Fields on a customer account
 
