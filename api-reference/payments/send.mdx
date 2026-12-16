@@ -5,13 +5,19 @@ openapi: "POST /v1/payments/send"
 
 ## Overview
 
-Send a payment using the specified payment method. Supported methods include **bank_transfer**, **card**, **mobile_money**, **tag_transfer** (wallet-to-wallet), **defi**, **revolut**, **paypal**, **ussd**, **cashapp**, and **zelle**. Provide `from_amount`, `from_wallet_id`, `to_currency`, `payment_method`, and `info` (recipient details; fields depend on the method). For tag transfer, `info` must include `tag_id`. Payments can be instant, scheduled, or recurring.
+Send a payment using the specified payment method. Supported methods are **bank_transfer**, **mobile_money**, **tag_transfer** (wallet-to-wallet), **crypto**, **revolut**, **paypal**, **cashapp** and **zelle**; which ones a currency offers is listed in [Payment methods](/payments/sending-payments#payment-methods). Provide `from_amount`, `from_wallet_id`, `to_currency`, `payment_method`, and `info`, the recipient details. The `info` fields depend on the currency and the method: see [Recipient details](/payments/sending-payments#recipient-details-info). Payments can be instant, scheduled, or recurring.
+
+To see the fee, VAT and stamp duty before you send, use [Quote a payment](/api-reference/payments/quote).
 
 ## References
 
-- `reference` (request): your own unique id for this payment. Each reference can be used once. Resending one already used is refused with `400` `data.code` `duplicate_reference`, and `data.transaction_ref` names the existing payment. Nothing new is sent.
+- `reference` (request): your own unique id for this payment. Each reference can be used once, even if that payment failed. Resending one already used is refused with `400` `data.code` `duplicate_reference`, and `data.transaction_ref` names the existing payment. Nothing new is sent. To retry a failed payout, use a new reference.
 - `transaction_ref` (response): Platnova's unique reference for the payment.
 
 [Verify Payment](/api-reference/payments/verify) accepts either. If a send times out, see [Handling timeouts](/payments/sending-payments#handling-timeouts).
 
-You can also send an `Idempotency-Key` header: a retry with the same key and body returns the first answer instead of running again, and [Get payment by idempotency key](/api-reference/payments/by-key) tells you what a lost request created.
+You can also send an `Idempotency-Key` header: a retry with the same key and body returns the first answer instead of running again, and [Get payment by idempotency key](/api-reference/payments/by-key) tells you what a lost request created. A retry answered `409` `request_outcome_unknown` will never run under that key: look the payment up by the key before sending it again under a new one.
+
+## One at a time
+
+Send, verify and convert requests run one at a time for your business. One that arrives while another is running gets `409` `request_in_progress` with `Retry-After`; nothing was done, so send it again after the wait. Send payouts one after another, not in parallel.

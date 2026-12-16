@@ -7,15 +7,17 @@ See everything that moves money in your account—card spend, payments out, depo
 
 ## What you can do
 
-**List and filter** — Pull transaction history with filters (customer, date, type, status). Paginate through results or export to CSV.
+**List and filter** — Pull your business's transaction history with filters (date, type, status, amount). Paginate through results or export to CSV. Payouts you send with an API key are listed separately, with `GET /v1/customers/payouts`, and one customer's transactions with `GET /v1/customers/{customer_id}/transactions`.
 
-**Check status** — Each transaction has a status: success, processing, or failed.
+**Look one up** — `GET /v1/transactions/{id}` returns any one of your transactions, including payouts sent with an API key.
+
+**Check status** — Each transaction has a status: `pending`, `processing`, `pending_approval`, `under_review`, `success`, `partially_completed`, `failed`, `cancelled` or `reversed`.
 
 **Get receipts** — Generate a receipt for any transaction to share or keep for records.
 
 ## What shows up
 
-Transactions include card activity (purchases, deposits, withdrawals), bank and other outbound payments, virtual account deposits, payment link and invoice payments, and similar activity. Each row has an ID, reference, amount, currency, type, status, timestamp, and optional customer or description details.
+Transactions include card activity (purchases, deposits, withdrawals), payouts sent from the dashboard, virtual account deposits, payment link and invoice payments, stamp duty, and similar activity. Each row has an ID, reference, amount, fee, type, status and timestamp, with wallet and payment details when relevant. See [Viewing Transactions](/transactions/viewing).
 
 ## Next step
 
