@@ -16,7 +16,7 @@ Both environments send webhooks, signed the same way and with the same payloads.
 
 ## How Webhooks Work
 
-1. **Configure your endpoint**: on the webhooks page, add the URL that will receive webhook events (it must be `https` and publicly reachable; see [Endpoint URLs](/webhooks/delivery#endpoint-urls)) and choose the events you want. When you save, we send a signed `webhook.test` request to the URL; the endpoint is not created if the URL can't be reached or answers `404`, `405`, `410` or a `5xx` status, so deploy your receiver first.
+1. **Configure your endpoint**: on the webhooks page, add the URL that will receive webhook events (it must be `https` and publicly reachable; see [Endpoint URLs](/webhooks/delivery#endpoint-urls)) and choose the events you want (choose none to get every event). When you save, we send a test request to the URL; the endpoint is not created if the URL can't be reached, answers with a redirect (a `3xx` status: give us the final URL), or answers `404`, `405`, `410` or a `5xx` status, so deploy your receiver first. The test body is exactly `{"event":"webhook.test"}`, with no `timestamp`, `data` or `event_id`. It is signed with the new secret, which you have not seen yet, so a receiver that checks signatures answers `401`: that is accepted.
 2. **Store your secret**: we generate the endpoint's secret and show it **once**, when the endpoint is created. Store it then. You cannot choose your own (see [Your secret is shown once](/webhooks/signatures#your-secret-is-shown-once)).
 3. **Receive events**: we send a POST request to your URL for each subscribed event. Answer with any **2xx** status within 25 seconds to acknowledge it.
 4. **Verify every call**: check the `X-Platnova-Signature` header against the raw body with your secret. See [Verifying webhooks](/webhooks/signatures).
@@ -33,12 +33,19 @@ We judge a delivery by your HTTP status alone. Any 2xx means delivered, and that
 | **Method** | `POST` |
 | **URL** | The endpoint URL you configure in the dashboard |
 | **Content-Type** | `application/json` |
-| **Headers** | `X-Platnova-Signature` and `X-Platnova-Key-Id` on signed endpoints, plus the legacy plain-text `X-Webhook-Secret` / `X-Auth-Secret` (see [Verifying webhooks](/webhooks/signatures#the-headers-we-send)), and any custom headers you configured |
+| **Headers** | `X-Platnova-Event-Id` on every delivery (see [Order and duplicates](/webhooks/delivery#order-and-duplicates)), `X-Platnova-Signature` and `X-Platnova-Key-Id` on signed endpoints, plus the legacy plain-text `X-Webhook-Secret` / `X-Auth-Secret` (see [Verifying webhooks](/webhooks/signatures#the-headers-we-send)), and any custom headers you configured |
 | **Body** | JSON payload (see event payloads below) |
 
 ## Supported Events
 
-You can subscribe to specific events or patterns when configuring your webhook. A pattern is any prefix followed by `.*` (for example `transfer.*`), or `*` for everything.
+You can subscribe to specific events or patterns when configuring your webhook. A pattern is an event family followed by `.*` (for example `transfer.*`), or `*` for everything. An empty list of events means every event (`["*"]`).
+
+- `GET /v1/webhooks/event-types` lists every choice: `*`, each family (`card.*`, `account.*`, …) and each event, as `{ "id", "label" }`. If the dashboard's picker doesn't show an event you want, choose **All** (`*`).
+- Change an endpoint's events at any time with `PATCH /v1/webhooks/{id}` and `events`. The list you send replaces the old one; an empty list means every event. Leave `events` out to keep them as they are.
+- An event name we don't send is refused, when you create the endpoint and when you change its events, with HTTP `422`, `data.code` `unknown_webhook_event`, and the names we didn't recognise in `data.events`. Check the spelling against the table below: for example `card.termination.refund`, not `card.termination_refund`.
+- The [version 2 names](/partners/webhooks) (`payout.succeeded`, `payout.failed`, `payout.reversed`, `payout.*`) are accepted too, though not listed.
+
+These endpoints, like the rest of webhook management, need a signed-in dashboard session; they cannot be called with an API key.
 
 You can add several endpoints, each with its own URL, secret and events: for example, card events to one service and transfers to another. Each event goes to every endpoint subscribed to it.
 
@@ -67,6 +74,7 @@ You can add several endpoints, each with its own URL, secret and events: for exa
 | `account.rejected` | Virtual Account Refused by the Bank |
 | `account.replaced` | Customer Account Replaced at Another Bank |
 | `account.funded` | Account Funded |
+| `account.deposit.held` | Payment Held, Not Credited |
 | `customer.approved` | Customer Approved |
 | `customer.rejected` | Customer Rejected |
 | `customer.paused` | Customer Paused |
@@ -80,6 +88,8 @@ You can add several endpoints, each with its own URL, secret and events: for exa
 | `defi.payment` | Crypto Checkout Payment |
 | `checkout.refunded` | Checkout Refund Succeeded |
 | `checkout.refund_failed` | Checkout Refund Failed |
+| `epos.sale.paid` | e-POS Sale Paid |
+| `epos.sale.refunded` | e-POS Sale Refunded |
 | `bill.*` | All Bill Events |
 | `bill.success` | Bill Payment Succeeded |
 | `bill.failed` | Bill Payment Failed |
@@ -93,6 +103,9 @@ Every webhook payload includes top-level fields:
 - **timestamp** – ISO 8601 timestamp when the event occurred.
 - **customer_id** – Customer ID associated with the event (may be empty for entity-level events).
 - **data** – Event-specific payload (see below).
+- **event_id** – This event's own id, also sent in the `X-Platnova-Event-Id` header. It is the same on every retry and resend of the event. Deduplicate on it (see [Order and duplicates](/webhooks/delivery#order-and-duplicates)).
+
+The examples below leave `event_id` out to keep them short.
 
 ### card.created
 
@@ -109,6 +122,9 @@ Sent when a new card is created.
     "card_status": "active",
     "currency": "USD",
     "amount": 0.00,
+    "amount_debited": 5.00,
+    "fee": 5.00,
+    "debit_currency": "usd",
     "card_info": {
       "masked_pan": "**** **** **** 1234",
       "last4": "1234",
@@ -141,6 +157,8 @@ Sent when a new card is created.
   }
 }
 ```
+
+`amount` is what was loaded onto the card, in `currency`. `amount_debited` is what your wallet was debited for the card and `fee` the creation fee inside it, both in `debit_currency`; the three are omitted on a few cards created before they were recorded.
 
 `card_info.card_type` is the [card type](/card/overview#card-types) the card was made from, and `card_info.provider` its issuer, for your records (don't show it to your customers). Both are omitted on cards made before card types.
 
@@ -175,13 +193,7 @@ Sent when a card is closed for good: by the business (`DELETE /v1/cards/:id` or 
     "transaction_ref": "TXN123456",
     "reason": "Card terminated at the business's request",
     "by": "business",
-    "metadata": {
-      "merchant": null,
-      "terminal": null,
-      "channel": "online",
-      "narration": "Card termination",
-      "charge_amount": "0.00"
-    }
+    "metadata": {}
   }
 }
 ```
@@ -209,7 +221,7 @@ Sent when the balance left on a terminated card is returned to your wallet. `amo
 
 ### card.withdrawal
 
-Sent when funds are withdrawn from a card.
+Sent when a [withdrawal from a card](/api-reference/cards/withdraw) to your wallet completes or fails. `transaction_status` is `success` when the money reached your wallet, or `failed` when it did not. Both carry the withdrawal's `transaction_ref`, so read `transaction_status` rather than the reference.
 
 ```json
 {
@@ -224,19 +236,8 @@ Sent when funds are withdrawn from a card.
     "amount": 100.00,
     "fee": 2.50,
     "transaction_ref": "TXN123456",
-    "metadata": {
-      "merchant": {
-        "name": "ATM",
-        "category": "atm"
-      },
-      "terminal": {
-        "id": "terminal_id",
-        "location": "ATM Location"
-      },
-      "channel": "atm",
-      "narration": "ATM withdrawal",
-      "charge_amount": "100.00"
-    }
+    "transaction_status": "success",
+    "metadata": {}
   }
 }
 ```
@@ -525,7 +526,7 @@ Sent when money is credited from a payment into a virtual account.
     "reference": "ORDER-7781",
     "customer_reference": "CUST-10293",
     "expected_amount": 15000,
-    "description": "Deposit to virtual account",
+    "description": "ORDER-7781",
     "metadata": {
       "account_name": "ADA OBI",
       "account_number": "0011223344",
@@ -545,13 +546,14 @@ Sent when money is credited from a payment into a virtual account.
 | `virtual_account_bank_name`, `virtual_account_bank_code` | The bank of that account, when known |
 | `amount` | What was credited: `paid_amount` less `fee` |
 | `paid_amount` | What the payer sent |
-| `fee` | Our fee on this payment |
+| `fee` | What was taken from this payment: your deposit fee, as set for your business, plus VAT where it applies |
 | `transaction_ref` | Platnova's reference for the credit. Unique: use it to apply each payment once |
 | `account_reference` | A dynamic account's own reference (the `reference` in the dynamic-account response) |
 | `reference` | **Your** reference: the one you opened a persistent account with, or your order reference on a dynamic account. Omitted when the account has none |
 | `customer_reference` | Your own id for the customer, when set |
-| `expected_amount` | Dynamic accounts opened for an order: the amount you asked for. Compare it with `paid_amount`; a different amount is still credited |
-| `late` | `true` when the payment reached a dynamic account after its `expires_at`. It is credited all the same. Omitted otherwise |
+| `expected_amount` | Dynamic accounts opened for an order: the amount you asked for. Compare it with `paid_amount`: a Nombank account accepts only this amount, but a Paga account credits any amount |
+| `late` | `true` when the payment reached a Paga dynamic account after its `expires_at`. It is credited all the same. A Nombank account refuses late transfers. Omitted otherwise |
+| `description` | The narration the payer entered at their bank; may be empty |
 | `metadata` | The payer's details where the bank provides them: `account_name`, `account_number`, `bank_name`, `session_id`, `narration` |
 
 Fields without a value are omitted. To tie a payment to an order, see [Collecting payments per order](/virtual-accounts/collecting-per-order).
@@ -641,7 +643,7 @@ All three events are signed and delivered like every other event: verify `X-Plat
 
 ### account.replaced
 
-Sent when a customer account you opened is given a replacement at another bank, because the bank the old account is at no longer receives payments for Platnova (PalmPay, from November 2026). One event per account. The old account keeps receiving payments: money sent to it still reaches your customer's balance. From `cutover_at`, the old account is listed as `retired` with `replaced_by`, and the new one becomes the default. Give your customer the new number before then.
+Sent when a customer account you opened is given a replacement at another bank, because the bank the old account is at no longer receives payments for Platnova (PalmPay, from November 2026). One event per account. Until `cutover_at`, the old account keeps receiving payments as before. From `cutover_at`, the old account is listed as `retired` with `replaced_by`, the new one becomes the default, and a payment to an old PalmPay account is held for review (see [`account.deposit.held`](#account-deposit-held)). Give your customer the new number before then.
 
 ```json
 {
@@ -661,8 +663,8 @@ Sent when a customer account you opened is given a replacement at another bank, 
       "virtual_account_id": "va_new_uid",
       "account_number": "3012345678",
       "account_name": "Ada Obi (EBL)",
-      "bank_name": "Paga",
-      "bank_code": "100002"
+      "bank_name": "Nombank MFB",
+      "bank_code": "090645"
     },
     "reason": "bank_retired",
     "cutover_at": "2026-11-24T23:00:00Z"
@@ -675,9 +677,46 @@ Sent when a customer account you opened is given a replacement at another bank, 
 | `previous` | The account your customer has today. It keeps receiving payments |
 | `current` | The account to give your customer instead |
 | `reason` | `bank_retired`: the previous account's bank no longer receives payments for Platnova |
-| `cutover_at` | When the previous account starts being listed as retired. Payments to it are still credited after this |
+| `cutover_at` | When the previous account starts being listed as retired. From then, payments to a PalmPay account are held, not credited |
 
 See [Replaced accounts](/virtual-accounts/replaced-accounts).
+
+### account.deposit.held
+
+Sent instead of `account.funded` when a payment into an account you opened for a customer is **held for review and not credited**. Don't credit your customer for it. If we release it after review, `account.funded` follows as for any payment; if we send it back to the payer, this event comes again with `status` `returned`.
+
+```json
+{
+  "event": "account.deposit.held",
+  "timestamp": "2026-11-26T14:05:12Z",
+  "customer_id": "6f1c2b9e-4a7d-4c3e-9b1a-2d5e8f7a6c01",
+  "data": {
+    "hold_id": "0b4e7c1a-8d2f-4f6e-9a3b-5c7d1e2f3a4b",
+    "status": "under_review",
+    "reason": "retired_account",
+    "message": "Money was paid into an old account number that is no longer in use. It has not been credited and is under review. Use the customer's new account number going forward.",
+    "virtual_account_id": "9b2f6a10-3c4d-4e5f-8a7b-1c2d3e4f5a6b",
+    "virtual_account_number": "8012345678",
+    "virtual_account_bank_name": "PalmPay",
+    "virtual_account_bank_code": "100033",
+    "replaced_by": "3c8d2e1f-6a7b-4c5d-9e0f-1a2b3c4d5e6f",
+    "paid_amount": 25000,
+    "currency": "NGN",
+    "provider_reference": "PROVIDER_REFERENCE",
+    "customer_reference": "CUST-10293"
+  }
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| `hold_id` | Our id for the held payment. The `returned` event carries the same one |
+| `status` | `under_review`: held, not credited. `returned`: sent back to the payer, never credited |
+| `reason` | `retired_account` (paid into an old account after its cut-over, see [Replaced accounts](/virtual-accounts/replaced-accounts)), `under_review` (the account is held for review), `business_closed`, or `overpayment` (the payer sent more than the account asked for: what was asked is credited, the rest is held) |
+| `message` | A sentence you can show your customer |
+| `replaced_by` | The `id` of the account that replaced this one, when there is one |
+| `paid_amount` | What the payer sent, in `currency` |
+| `customer_reference` | Your own id for the customer, when you gave one |
 
 ### customer.approved
 
@@ -700,7 +739,7 @@ Sent when a customer's documents are approved for virtual account creation.
 
 ### customer.rejected
 
-Sent when a customer's documents are rejected for virtual account creation.
+Sent when a customer's documents are rejected for virtual account creation. For a USD account it is also sent when our own checks stop the request before it reaches the bank: for example a document we can't retrieve, an expired ID, no tax identification number, a country we can't serve, terms of service not accepted or an incomplete address. `reason` says which, in a sentence you can show.
 
 ```json
 {
@@ -743,6 +782,16 @@ Sent when a customer's account is paused by our account partner. `reason` says w
 Sent when a payout completes successfully.
 
 `data.reference` is Platnova's reference for the payout: the `transaction_ref` Send Payment answered, and what [Verify Payment](/api-reference/payments/verify) takes. It is not the `reference` you sent. `wallet_id` is the wallet that paid. `metadata` holds the recipient details the payout was sent with; only the fields that apply are present.
+
+On all three `transfer.*` events, `amount`, `currency` and `fee` describe the payout, not your wallet:
+
+| Field | Description |
+|-------|-------------|
+| `amount` | What the recipient receives, in `currency` |
+| `currency` | The destination currency (Send Payment's `to_currency`). When it differs from your wallet's currency, `amount` is the converted amount, not what was debited from your wallet |
+| `fee` | Platnova's fee on the payout, in `currency`, **without VAT**. On a send in one currency it was charged on top of `amount`; on a cross-currency send it came out of the converted amount before `amount` |
+
+For what your wallet was debited, in its own currency, find the payout by `reference` in the [transaction list](/api-reference/transactions/list).
 
 ```json
 {
@@ -861,6 +910,10 @@ Sent when a payout fails. The amount and fee are back in your wallet. `reason` i
 
 Sent when a payout that had succeeded is reversed and the amount returned to your wallet (the fee is kept). `reference` is the original payout's; `reversal_reference` is the credit that returned the money. The payout reads `cancelled` from then on.
 
+<Warning>
+Don't treat `amount` and `currency` here as what was credited back. They are the payout's, as on `transfer.success`: what the recipient was to receive, in the destination currency. On a send in one currency that is also what came back to your wallet. On a cross-currency send the refund is credited in your wallet's currency and is a different number. Read the credited amount from the `reversal_reference` transaction in the [transaction list](/api-reference/transactions/list), or from your wallet balance.
+</Warning>
+
 ```json
 {
   "event": "transfer.reversed",
@@ -916,13 +969,13 @@ Sent when a checkout (including one opened from a payment link) is settled. Chec
 - **amount** – What you are credited, in `currency`.
 - **paid_amount** – What the payer sent. Reconcile the payer's statement against `paid_amount` and your own ledger against `amount`.
 - **fee** – The difference between the two: what Platnova kept.
-- **payment_method** – One of `bank_transfer`, `tag_transfer`, `crypto`, `card`, `ussd`, `opay`, `bank_account`, `mobile_money`, `apple_pay`, `google_pay`.
+- **payment_method** – One of `bank_transfer`, `tag_transfer`, `crypto`, `card`, `ussd`, `opay`, `bank_account`, `mobile_money`, `apple_pay`, `google_pay`, `foreign_bank_transfer`.
 - **customer_email** – The email the payer entered at checkout. Omitted when none was given.
 - **status** – `success`.
 - **partner_reference** – Your order id, if you sent one when creating the checkout. Omitted otherwise.
 - **line_items** – The lines you sent when creating the checkout (`name`, `quantity`, `unit_amount`, `partner_line_reference`). Omitted when you sent none.
 
-Before fulfilling, confirm the payment with [Verify payment](/payments/verification) using the `checkout_id`. Deduplicate this event on `checkout_id` + `event`: v1 events carry no event id.
+Before fulfilling, confirm the payment with [Verify payment](/payments/verification) using the `checkout_id`. Deduplicate deliveries on `event_id`, and fulfil each `checkout_id` once.
 
 ### checkout.failed
 
@@ -953,7 +1006,7 @@ Sent when a checkout is not settled, most often because an underpayment is being
 
 ### defi.payment
 
-Sent as a crypto checkout payment progresses: when the payer's transfer is seen, while it confirms, and when it settles, expires or fails.
+Sent as a crypto checkout payment progresses: when the payer's transfer is seen, while it confirms, and when it settles, expires or fails. The events for one payment all carry the same `reference`, so deduplicate on `event_id`, never on `reference`: you would drop the event that says the payment settled.
 
 ```json
 {
@@ -986,16 +1039,63 @@ Sent as a crypto checkout payment progresses: when the payer's transfer is seen,
 
 - **amount** – What was credited to you (once settled), in `currency`.
 - **fee** – What was kept back: Platnova's fee plus any VAT.
-- **status** – The crypto processor's own status for the payment: `waiting`, `confirming`, `confirmed`, `sending`, `partially_paid`, `finished`, `expired` or `failed`. Passed through unchanged.
-- **booking_status** – How Platnova booked the payment: `pending`, `successful`, `partially_completed`, `failed`, `cancelled` or `reversed`. **Use this to decide whether an order is paid.** The processor calls any shortfall `partially_paid`, even a payment a few cents short because of a network fee, but Platnova books a payment that covers the invoice as `successful`. `partially_completed` means less arrived than was asked, and `amount` is what did arrive.
+- **status** – The crypto processor's own status for the payment: `waiting`, `confirming`, `confirmed`, `sending`, `partially_paid`, `finished`, `expired` or `failed`. Passed through unchanged, except on a held payment (below), where it is `under_review`, `refunded` or `dismissed`.
+- **booking_status** – How Platnova booked the payment: `pending`, `successful`, `partially_completed`, `failed`, `cancelled`, `reversed` or `under_review`. **Use this to decide whether an order is paid.** The processor calls any shortfall `partially_paid`, even a payment a few cents short because of a network fee, but Platnova books a payment that covers the invoice as `successful`. `partially_completed` means less arrived than was asked, and `amount` is what did arrive.
 - **requested_amount** – The invoice the payer was asked to pay, in `currency`. It includes the fee when the fee is charged on top.
 - **rate** – What one coin of `pay_currency` was valued at, in `currency`. On settlement this is the market rate when the payment settled. Before settlement it is the invoice's quoted rate.
 - **metadata.actually_paid_at_fiat** – The value of the coins that arrived, at `rate`.
 - **metadata.transaction_hash** / **sender_address** – The payer's on-chain transfer and, where the chain shows it (Solana today), the sending wallet. Empty until the transfer is seen.
+- **repeated** – `true` when this is a further payment to an address that had already paid the order. It is credited as a payment of its own, at the market rate; **parent_payment_id** names the first payment.
+
+**Held payments.** A further payment we can't credit automatically (for example a different coin from the one the address was opened for) is held for review: `booking_status` and `status` are `under_review`, and nothing is credited. Don't fulfil on it. A later `defi.payment` closes it: `booking_status` `successful` with the same `payment_id` when we credit it, or `failed` with `status` `refunded` or `dismissed` when we don't. A held payment also carries:
+
+- **payment_id** – The held payment.
+- **pay_currency** / **expected_currency** – The coin that arrived and the coin the address was opened for.
+- **actually_paid** – How many coins arrived.
+- **reason_key** – Why it was held: `wrong_asset`, `wrong_address`, `parent_unknown`, `address_mismatch`, `price_currency_mismatch` or `other`.
+- **message** – A sentence you can show the payer.
 
 ### checkout.refunded and checkout.refund_failed
 
 Sent when a [checkout refund](/checkout/refunds) succeeds or fails. Payloads and fields are on the [Refunds](/checkout/refunds#webhooks) page.
+
+### epos.sale.paid and epos.sale.refunded
+
+Sent for sales taken on Platnova e-POS: `epos.sale.paid` once when a sale is paid (cash included), `epos.sale.refunded` once for each refund that reaches the customer. A sale paid electronically also sends `checkout.paid`. Amounts are strings in major units (`"2500.00"`), in `currency`.
+
+```json
+{
+  "event": "epos.sale.paid",
+  "timestamp": "2026-12-01T09:00:00Z",
+  "customer_id": "",
+  "data": {
+    "sale_uid": "b7e1c2d3-4f5a-4b6c-8d7e-9f0a1b2c3d4e",
+    "reference": "SALE-1042",
+    "amount": "2500.00",
+    "currency": "NGN",
+    "paid": "2500.00",
+    "overpaid": "0.00",
+    "fee": "12.50",
+    "credited": "2487.50",
+    "rail": "bank_transfer",
+    "kind": "electronic",
+    "note": "",
+    "paid_at": "2026-12-01T09:00:00Z",
+    "till_uid": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f",
+    "till_name": "Front till",
+    "location_uid": "d2e3f4a5-b6c7-4d8e-9f0a-1b2c3d4e5f6a",
+    "location_name": "Main store",
+    "source": "till"
+  }
+}
+```
+
+- **amount** – The sale's price. **paid** is what the customer paid, and **overpaid** what they paid above the price.
+- **fee** / **credited** – Platnova's fee, and what was credited to your wallet.
+- **rail** – `bank_transfer`, `tag_transfer` or `cash`. **kind** is `electronic` or `cash`.
+- **source** – `till`, or `counter` for a sale paid by a counter QR code, which has no till (the `till_*` fields are then empty).
+
+`epos.sale.refunded` carries `sale_uid`, `reference`, `refund_uid`, `amount` (this refund), `currency`, `rail`, `reason`, `refunded_total` (all refunds on the sale so far), `sale_status`, `refund_state` (`partial` or `full`) and `refunded_at`.
 
 ### bill.success, bill.failed and bill.reversed
 
@@ -1005,7 +1105,7 @@ Sent when a [betting top-up](/bills/betting) is delivered, refused (the amount a
 
 - **Verify the signature**: check `X-Platnova-Signature` over the raw body, in constant time, before processing. See [Verifying webhooks](/webhooks/signatures). Endpoints created before 24 September 2026 that are not signed should check `X-Webhook-Secret` until they are.
 - **Respond quickly**: return 2xx as soon as you have verified and stored the payload, and process it asynchronously.
-- **Handle duplicates**: an event can arrive more than once. Deduplicate checkout events on `data.checkout_id` + `event`, and other events on the event name plus `data.reference` or `data.transaction_ref`. See [Order and duplicates](/webhooks/delivery#order-and-duplicates).
+- **Handle duplicates**: an event can arrive more than once. Deduplicate on `event_id` (or the `X-Platnova-Event-Id` header), which every event carries. Don't deduplicate on a reference: several events can share one. See [Order and duplicates](/webhooks/delivery#order-and-duplicates).
 - **Test your receiver in the sandbox**: register a sandbox endpoint (see [Where to manage webhooks](#where-to-manage-webhooks)), then make the events happen there: create a real checkout and pay it, or send a payout. (A **Send test event** button is [coming soon](/webhooks/signatures#sending-a-test-event).)
 - **Log for debugging**: log incoming webhook requests and your responses, so you can troubleshoot delivery and retry issues.
 

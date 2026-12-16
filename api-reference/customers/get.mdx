@@ -8,3 +8,7 @@ openapi: "GET /v1/customers/{id}"
 Retrieve detailed information about an individual customer based on their unique ID. This endpoint allows you to view the customer's profile, including status, KYC information, and associated metadata.
 
 The `{id}` in the path is our customer id or your own `reference` for the customer. The response includes `reference` (`null` if you set none).
+
+`status` is uppercase, such as `ACTIVE`. The documents you sent are in `meta.document.docs`, one entry per `id_type`, including `proof_of_funds` and `proof_of_address`. Files are not returned, only their stored names. `nin` is the result of the customer's last NIN check, when there is one (see [NIN](/api-reference/customers/update#nin)).
+
+An unknown `{id}` answers `400` with the message `customer was not found`.

@@ -1,0 +1,14 @@
+---
+title: "Quote a Payment"
+openapi: "POST /v1/payments/quote"
+---
+
+## Overview
+
+See what a payment will cost before you send it. Send the same body you would send to [Send Payment](/api-reference/payments/send); nothing is debited or sent. The quote is priced by the same code as the send, so its fee, VAT, stamp duty and `to_amount` are what the send will charge, unless your fees or the rate change in between.
+
+- `total_debit` is everything that will leave your wallet.
+- `to_amount` is what the recipient receives.
+- `enough_balance` tells you whether the wallet holds `total_debit` now.
+
+See [Fees](/payments/sending-payments#fees) for how a payment is priced.

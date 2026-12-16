@@ -5,4 +5,10 @@ openapi: "POST /v1/cards/{card_id}/withdraw"
 
 ## Overview
 
-Withdraw funds from a specific card back to your business wallet. This endpoint allows you to retrieve money from a card, reducing the card balance accordingly.
+Take funds off a card. The money is credited to your business as a settlement in the card's currency. Send `currency`, which must be the card's (`usd`), and `amount` as a number.
+
+- A withdrawal fee is taken from the card on top of `amount`; `amount_deducted_from_card` in the answer is the two together.
+- The card must keep at least USD 1.00. To take everything off a card, [terminate](/api-reference/cards/terminate) it instead.
+- Only one withdrawal can be in progress on a card at a time.
+
+The withdrawal is asynchronous: the answer has `transaction_status` `processing`, and `card.withdrawal` follows when it is done. Send an `Idempotency-Key`, so a retry can't withdraw twice.

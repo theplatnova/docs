@@ -5,4 +5,10 @@ openapi: "POST /v1/banks/suggest"
 
 ## Overview
 
-When you have an account number but not the bank, this returns the banks we have previously paid that account number through. It is a hint from past transfers, not a lookup against the banking network: the list can be empty, and you should still [verify](/api-reference/banks/verify) with the code you pick.
+When you have a Nigerian account number but not the bank, this suggests the bank. We ask the likeliest banks for the account holder's name: those your business has paid that number through before, then those whose code fits the number. A bank that confirmed the account comes first, with `resolved: true` and `account_name`. The other entries are banks your business has paid that number through before.
+
+The list can be empty. Still [verify](/api-reference/banks/verify) with the code you pick.
+
+`country_code` is optional and defaults to `NG`. For another country you get only the banks your business has paid that number through before.
+
+Limited to 30 requests a minute per business; more are refused with `429`.

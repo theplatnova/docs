@@ -5,4 +5,6 @@ openapi: "GET /v1/cards/{id}"
 
 ## Overview
 
-Retrieve detailed information about a specific card by its ID. This endpoint returns comprehensive card details including balance, status, card information, and metadata.
+Retrieve detailed information about a specific card by its ID. This endpoint returns the card's balance (`amount`), `status`, card information and capabilities. The full number and CVV are never included; use [Reveal Card Details](/api-reference/cards/reveal).
+
+`status` is `active`, `inactive` (frozen), `canceled` (terminated, spelled with one "l"), `pending_kyc` or `kyc_failed`. A card still being issued isn't returned: the answer is `400` `card not found` until you receive `card.created`.

@@ -5,7 +5,7 @@ openapi: "POST /v1/virtual-accounts/create"
 
 ## Overview
 
-Open a bank account your customer can be paid into. Payments into it are credited to the customer and reported on the `account.funded` webhook.
+Open a bank account your customer can be paid into. Payments into it are recorded against the customer, reported on the `account.funded` webhook, and settled to your business wallet, net of the fee (see [Where the money goes](/virtual-accounts/receiving-payments#where-the-money-goes)).
 
 You don't have to create the customer first. Name them with **your own** customer id, send their details, and the customer and the account are opened in one request.
 
@@ -49,7 +49,7 @@ A missing detail answers `422` listing each missing field.
 
 ## Currency
 
-- **NGN**: in live, `id_number` (the customer's BVN) is required unless the customer already has a BVN on file. It is verified before the account is opened. See [The bank](#the-bank-ngn).
+- **NGN**: in live, `id_number` (the customer's BVN) is required unless the customer already has a BVN on file. It is verified before the account is opened. In the sandbox the BVN is not checked and no bank is called: the account gets a made-up number. See [The bank](#the-bank-ngn).
 - **USD**: set a default USD settlement wallet in your [dashboard settings](https://business.platnova.com/settings?section=settlements); any account fee is charged to it and returned as `amount_debited`. The customer needs an address and identity documents on file, so create USD customers with [Create Customer](/api-reference/customers/create) first.
 
 ## The bank (NGN)
@@ -79,7 +79,7 @@ NGN customer accounts open at **Nombank MFB** (`bank_code` `090645`) or **Rex Mi
 Add `reference` to name the account by your own reference. A customer holds **one open account per bank**, whatever the reference:
 
 - `reference` is the idempotency key: repeating the request with the same `reference`, customer and currency returns the same account.
-- A new `reference` for a bank where the customer already has an account answers that account (`"existing": true`, with the `reference` it was opened under). Nothing is opened, and the new reference is not kept.
+- A new `reference` for a bank where the customer already has an account answers that account (`"existing": true`, with the `reference` it was opened under). Nothing is opened, and the new reference is not kept: [looking it up](/api-reference/virtual-accounts/by-reference) answers `404`.
 - If the same person holds an account at that bank under another of your customer ids, the answer is `409` `customer_has_account_at_bank`, with `data.customer_id` and `data.account`. Use that customer and its account.
 - Look an account up with [Get Virtual Account by Reference](/api-reference/virtual-accounts/by-reference).
 - For repayments, a [dynamic account](/api-reference/virtual-accounts/dynamic) per order (with `amount` and `reference`) is often the better fit: it expires, so it never adds to the customer's open accounts, and `account.funded` carries the order `reference` and `expected_amount`.
@@ -102,6 +102,7 @@ Add `reference` to name the account by your own reference. A customer holds **on
 | `422` | `invalid_customer_details` | The bank rejected the customer's details (`data.field` when it named one). Fix them before retrying |
 | `422` | `nomba_identity_limit` | You sent `"bank": "nombank"` and Nombank already holds two accounts for this customer's BVN or NIN. Leave `bank` out to open at Paga, or reuse one |
 | `422` | `identity_required` | No BVN or NIN for the customer. Send `id_number` |
+| `422` | `nin_required`, `nin_unverified` | NGN, for a Nigerian customer, when NIN verification is in force: the customer has no verified NIN. Add it with `PATCH /v1/customers/{id}` and `nin` (it is checked against the customer's name and date of birth), then retry. `data.customer_id` names the customer |
 | `503` | `issuing_unavailable` | Nombank can't be reached or didn't confirm the account, or we couldn't start opening it. No account was given to you; one the bank opened may still be confirmed later. Retry with the same `reference` (`data.retryable` is `true`); contact support if it persists |
 
 See [Creating Accounts](/virtual-accounts/creating-accounts) for the full guide.
