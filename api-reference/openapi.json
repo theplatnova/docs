@@ -66,7 +66,8 @@
                   "primary_purpose": "payments_to_friends_or_family_abroad",
                   "source_of_funds": "salary",
                   "expected_monthly_pay": "0_4999"
-                }
+                },
+                "nin": "12345678901"
               }
             }
           }
@@ -113,6 +114,9 @@
                         },
                         "status": {
                           "type": "string"
+                        },
+                        "nin": {
+                          "$ref": "#/components/schemas/CustomerNIN"
                         }
                       }
                     },
@@ -135,7 +139,12 @@
                     "email": "johndoe04@email.com",
                     "phone": "90123456789",
                     "country_code": "NGA",
-                    "status": "APPROVAL_PENDING"
+                    "status": "APPROVAL_PENDING",
+                    "nin": {
+                      "status": "verified",
+                      "last4": "8901",
+                      "checked_at": "2026-12-17T09:14:03Z"
+                    }
                   },
                   "error": [],
                   "message": "operation was successful"
@@ -168,23 +177,72 @@
             }
           },
           "422": {
-            "description": "Validation error",
+            "description": "Validation error. NIN refusals carry `data.code` (`nin_required`, `nin_unverified`, `nin_in_use`); see the NIN verification guide. NIN refusals carry `data.code` (`nin_required`, `nin_unverified`, `nin_in_use`); see the NIN verification guide.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationError422"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationError422"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
                 },
-                "example": {
-                  "error": {
-                    "first_name": [
-                      "This field is required"
-                    ],
-                    "last_name": [
-                      "This field is required"
-                    ],
-                    "email": [
-                      "This field is required"
-                    ]
+                "examples": {
+                  "validation": {
+                    "summary": "Validation failed",
+                    "value": {
+                      "error": {
+                        "first_name": [
+                          "This field is required"
+                        ],
+                        "last_name": [
+                          "This field is required"
+                        ],
+                        "email": [
+                          "This field is required"
+                        ]
+                      }
+                    }
+                  },
+                  "nin_unverified": {
+                    "summary": "nin_unverified: the NIN sent doesn't match",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "nin_unverified",
+                        "field": "nin",
+                        "reason": "details_do_not_match"
+                      },
+                      "error": [],
+                      "message": "The NIN couldn't be verified: The NIN, name and date of birth don't match a NIMC record together. Check the NIN, first_name, last_name and date_of_birth with the customer and send them again. Nothing was changed."
+                    }
+                  },
+                  "nin_in_use": {
+                    "summary": "nin_in_use",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "nin_in_use",
+                        "field": "nin"
+                      },
+                      "error": [],
+                      "message": "This NIN is already verified for another of your customers. One person is one customer: use that customer instead. Nothing was changed."
+                    }
+                  },
+                  "nin_field_error": {
+                    "summary": "nin isn't 11 digits",
+                    "value": {
+                      "status": "error",
+                      "message": "Validation failed",
+                      "errors": {
+                        "nin": [
+                          "Use the customer's 11-digit NIN."
+                        ]
+                      }
+                    }
                   }
                 }
               }
@@ -205,6 +263,53 @@
                   },
                   "error": [],
                   "message": "A customer with this email already exists."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "too_many_nin_attempts: too many NIN checks that didn't match today. Nothing was tried.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "too_many_nin_attempts": {
+                    "summary": "too_many_nin_attempts",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "too_many_nin_attempts",
+                        "field": "nin"
+                      },
+                      "error": [],
+                      "message": "Too many NIN checks that didn't match today, so this one wasn't tried. Confirm the NIN, name and date of birth with the customer and try again tomorrow. Nothing was changed."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Try again. `try_again`: the NIN couldn't be checked; nothing was changed or charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "try_again": {
+                    "summary": "try_again",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "try_again"
+                      },
+                      "error": [],
+                      "message": "We couldn't reach the NIN registry, so the NIN wasn't checked and nothing was changed. Try again in a few minutes."
+                    }
+                  }
                 }
               }
             }
@@ -781,11 +886,104 @@
             }
           },
           "422": {
-            "description": "Validation error",
+            "description": "Validation error. NIN refusals carry `data.code` (`nin_required`, `nin_unverified`, `nin_in_use`); see the NIN verification guide. NIN refusals carry `data.code` (`nin_required`, `nin_unverified`, `nin_in_use`); see the NIN verification guide.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationError422"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationError422"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                },
+                "examples": {
+                  "nin_unverified": {
+                    "summary": "nin_unverified: the NIN sent doesn't match",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "nin_unverified",
+                        "field": "nin",
+                        "reason": "details_do_not_match"
+                      },
+                      "error": [],
+                      "message": "The NIN couldn't be verified: The NIN, name and date of birth don't match a NIMC record together. Check the NIN, first_name, last_name and date_of_birth with the customer and send them again. Nothing was changed."
+                    }
+                  },
+                  "nin_in_use": {
+                    "summary": "nin_in_use",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "nin_in_use",
+                        "field": "nin"
+                      },
+                      "error": [],
+                      "message": "This NIN is already verified for another of your customers. One person is one customer: use that customer instead. Nothing was changed."
+                    }
+                  },
+                  "nin_field_error": {
+                    "summary": "nin isn't 11 digits",
+                    "value": {
+                      "status": "error",
+                      "message": "Validation failed",
+                      "errors": {
+                        "nin": [
+                          "Use the customer's 11-digit NIN."
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "too_many_nin_attempts: too many NIN checks that didn't match today. Nothing was tried.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "too_many_nin_attempts": {
+                    "summary": "too_many_nin_attempts",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "too_many_nin_attempts",
+                        "field": "nin"
+                      },
+                      "error": [],
+                      "message": "Too many NIN checks that didn't match today, so this one wasn't tried. Confirm the NIN, name and date of birth with the customer and try again tomorrow. Nothing was changed."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Try again. `try_again`: the NIN couldn't be checked; nothing was changed or charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "try_again": {
+                    "summary": "try_again",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "try_again"
+                      },
+                      "error": [],
+                      "message": "We couldn't reach the NIN registry, so the NIN wasn't checked and nothing was changed. Try again in a few minutes."
+                    }
+                  }
                 }
               }
             }
@@ -1245,11 +1443,18 @@
             }
           },
           "422": {
-            "description": "Validation failed; nothing was created. For a new customer, each missing detail is listed by field. A detail in the wrong format is listed under the matching Create Customer field name (`date_of_birth`, `country_code`, `gender`)",
+            "description": "Validation failed; nothing was created. For a new customer, each missing detail is listed by field. A detail in the wrong format is listed under the matching Create Customer field name (`date_of_birth`, `country_code`, `gender`). NIN refusals carry `data.code` (`nin_required`, `nin_unverified`, `nin_in_use`); see the NIN verification guide. NIN refusals carry `data.code` (`nin_required`, `nin_unverified`, `nin_in_use`); see the NIN verification guide.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationError422"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationError422"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
                 },
                 "examples": {
                   "missing_details": {
@@ -1311,13 +1516,79 @@
                         ]
                       }
                     }
+                  },
+                  "nin_required": {
+                    "summary": "nin_required: the customer has no NIN on file",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "nin_required",
+                        "customer_id": "c8f3a1d2-5b7e-4c9a-9f1e-2d3b4a5c6e7f",
+                        "field": "nin",
+                        "feature": "naira_account"
+                      },
+                      "error": [],
+                      "message": "This customer needs a verified NIN first. Add it with PATCH /v1/customers/c8f3a1d2-5b7e-4c9a-9f1e-2d3b4a5c6e7f with {\"nin\": \"<11 digits>\"} (it is checked against the customer's name and date of birth), then try again."
+                    }
+                  },
+                  "nin_unverified_customer": {
+                    "summary": "nin_unverified: the customer's NIN isn't verified",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "nin_unverified",
+                        "customer_id": "c8f3a1d2-5b7e-4c9a-9f1e-2d3b4a5c6e7f",
+                        "field": "nin",
+                        "feature": "naira_account",
+                        "reason": "details_changed"
+                      },
+                      "error": [],
+                      "message": "This customer's NIN isn't verified: The customer's name or date of birth changed after the NIN was verified. Correct the details and send the NIN again with PATCH /v1/customers/c8f3a1d2-5b7e-4c9a-9f1e-2d3b4a5c6e7f with {\"nin\": \"<11 digits>\"}, then try again."
+                    }
+                  },
+                  "nin_unverified": {
+                    "summary": "nin_unverified: the NIN sent doesn't match",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "nin_unverified",
+                        "field": "nin",
+                        "reason": "details_do_not_match"
+                      },
+                      "error": [],
+                      "message": "The NIN couldn't be verified: The NIN, name and date of birth don't match a NIMC record together. Check the NIN, first_name, last_name and date_of_birth with the customer and send them again. Nothing was changed."
+                    }
+                  },
+                  "nin_in_use": {
+                    "summary": "nin_in_use",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "nin_in_use",
+                        "field": "nin"
+                      },
+                      "error": [],
+                      "message": "This NIN is already verified for another of your customers. One person is one customer: use that customer instead. Nothing was changed."
+                    }
+                  },
+                  "nin_field_error": {
+                    "summary": "nin isn't 11 digits",
+                    "value": {
+                      "status": "error",
+                      "message": "Validation failed",
+                      "errors": {
+                        "nin": [
+                          "Use the customer's 11-digit NIN."
+                        ]
+                      }
+                    }
                   }
                 }
               }
             }
           },
           "503": {
-            "description": "The bank can't open accounts right now. Nothing was opened; retry later",
+            "description": "The bank can't open accounts right now. Nothing was opened; retry later. `try_again`: the NIN couldn't be checked; nothing was changed or charged.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1334,6 +1605,41 @@
                       },
                       "error": [],
                       "message": "We can't open accounts with this bank right now. Try again later or contact support."
+                    }
+                  },
+                  "try_again": {
+                    "summary": "try_again",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "try_again"
+                      },
+                      "error": [],
+                      "message": "We couldn't reach the NIN registry, so the NIN wasn't checked and nothing was changed. Try again in a few minutes."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "too_many_nin_attempts: too many NIN checks that didn't match today. Nothing was tried.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "too_many_nin_attempts": {
+                    "summary": "too_many_nin_attempts",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "too_many_nin_attempts",
+                        "field": "nin"
+                      },
+                      "error": [],
+                      "message": "Too many NIN checks that didn't match today, so this one wasn't tried. Confirm the NIN, name and date of birth with the customer and try again tomorrow. Nothing was changed."
                     }
                   }
                 }
@@ -1750,19 +2056,144 @@
             }
           },
           "422": {
-            "description": "Validation failed. For a new customer, lists each missing detail by field",
+            "description": "Validation failed. For a new customer, lists each missing detail by field. NIN refusals carry `data.code` (`nin_required`, `nin_unverified`, `nin_in_use`); see the NIN verification guide. NIN refusals carry `data.code` (`nin_required`, `nin_unverified`, `nin_in_use`); see the NIN verification guide.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationError422"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationError422"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
                 },
-                "example": {
-                  "status": "error",
-                  "message": "Validation failed",
-                  "errors": {
-                    "customer_date_of_birth": [
-                      "Required to create the customer: no customer has this customer_id yet."
-                    ]
+                "examples": {
+                  "validation": {
+                    "summary": "Validation failed",
+                    "value": {
+                      "status": "error",
+                      "message": "Validation failed",
+                      "errors": {
+                        "customer_date_of_birth": [
+                          "Required to create the customer: no customer has this customer_id yet."
+                        ]
+                      }
+                    }
+                  },
+                  "nin_required": {
+                    "summary": "nin_required: the customer has no NIN on file",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "nin_required",
+                        "customer_id": "c8f3a1d2-5b7e-4c9a-9f1e-2d3b4a5c6e7f",
+                        "field": "nin",
+                        "feature": "one_time_account"
+                      },
+                      "error": [],
+                      "message": "This customer needs a verified NIN first. Add it with PATCH /v1/customers/c8f3a1d2-5b7e-4c9a-9f1e-2d3b4a5c6e7f with {\"nin\": \"<11 digits>\"} (it is checked against the customer's name and date of birth), then try again."
+                    }
+                  },
+                  "nin_unverified_customer": {
+                    "summary": "nin_unverified: the customer's NIN isn't verified",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "nin_unverified",
+                        "customer_id": "c8f3a1d2-5b7e-4c9a-9f1e-2d3b4a5c6e7f",
+                        "field": "nin",
+                        "feature": "one_time_account",
+                        "reason": "details_changed"
+                      },
+                      "error": [],
+                      "message": "This customer's NIN isn't verified: The customer's name or date of birth changed after the NIN was verified. Correct the details and send the NIN again with PATCH /v1/customers/c8f3a1d2-5b7e-4c9a-9f1e-2d3b4a5c6e7f with {\"nin\": \"<11 digits>\"}, then try again."
+                    }
+                  },
+                  "nin_unverified": {
+                    "summary": "nin_unverified: the NIN sent doesn't match",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "nin_unverified",
+                        "field": "nin",
+                        "reason": "details_do_not_match"
+                      },
+                      "error": [],
+                      "message": "The NIN couldn't be verified: The NIN, name and date of birth don't match a NIMC record together. Check the NIN, first_name, last_name and date_of_birth with the customer and send them again. Nothing was changed."
+                    }
+                  },
+                  "nin_in_use": {
+                    "summary": "nin_in_use",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "nin_in_use",
+                        "field": "nin"
+                      },
+                      "error": [],
+                      "message": "This NIN is already verified for another of your customers. One person is one customer: use that customer instead. Nothing was changed."
+                    }
+                  },
+                  "nin_field_error": {
+                    "summary": "nin isn't 11 digits",
+                    "value": {
+                      "status": "error",
+                      "message": "Validation failed",
+                      "errors": {
+                        "nin": [
+                          "Use the customer's 11-digit NIN."
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "too_many_nin_attempts: too many NIN checks that didn't match today. Nothing was tried.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "too_many_nin_attempts": {
+                    "summary": "too_many_nin_attempts",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "too_many_nin_attempts",
+                        "field": "nin"
+                      },
+                      "error": [],
+                      "message": "Too many NIN checks that didn't match today, so this one wasn't tried. Confirm the NIN, name and date of birth with the customer and try again tomorrow. Nothing was changed."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Try again. `try_again`: the NIN couldn't be checked; nothing was changed or charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "try_again": {
+                    "summary": "try_again",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "try_again"
+                      },
+                      "error": [],
+                      "message": "We couldn't reach the NIN registry, so the NIN wasn't checked and nothing was changed. Try again in a few minutes."
+                    }
                   }
                 }
               }
@@ -2594,23 +3025,87 @@
             }
           },
           "422": {
-            "description": "`card_type_unavailable`: the card type isn't listed for your customers, is switched off, or can't be issued right now. Nothing was charged",
+            "description": "`card_type_unavailable`: the card type isn't listed for your customers, is switched off, or can't be issued right now. Nothing was charged. NIN refusals carry `data.code` (`nin_required`, `nin_unverified`, `nin_in_use`); see the NIN verification guide. NIN refusals carry `data.code` (`nin_required`, `nin_unverified`, `nin_in_use`); see the NIN verification guide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationError422"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                },
+                "examples": {
+                  "card_type_unavailable": {
+                    "summary": "card_type_unavailable",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "card_type_unavailable",
+                        "card_type": "visa-global",
+                        "next_step": "Choose another card."
+                      },
+                      "error": [
+                        "card_type_unavailable"
+                      ],
+                      "message": "This card isn't available right now. Nothing was charged."
+                    }
+                  },
+                  "nin_required": {
+                    "summary": "nin_required: the customer has no NIN on file",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "nin_required",
+                        "customer_id": "c8f3a1d2-5b7e-4c9a-9f1e-2d3b4a5c6e7f",
+                        "field": "nin",
+                        "feature": "card"
+                      },
+                      "error": [],
+                      "message": "This customer needs a verified NIN first. Add it with PATCH /v1/customers/c8f3a1d2-5b7e-4c9a-9f1e-2d3b4a5c6e7f with {\"nin\": \"<11 digits>\"} (it is checked against the customer's name and date of birth), then try again."
+                    }
+                  },
+                  "nin_unverified_customer": {
+                    "summary": "nin_unverified: the customer's NIN isn't verified",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "nin_unverified",
+                        "customer_id": "c8f3a1d2-5b7e-4c9a-9f1e-2d3b4a5c6e7f",
+                        "field": "nin",
+                        "feature": "card",
+                        "reason": "details_changed"
+                      },
+                      "error": [],
+                      "message": "This customer's NIN isn't verified: The customer's name or date of birth changed after the NIN was verified. Correct the details and send the NIN again with PATCH /v1/customers/c8f3a1d2-5b7e-4c9a-9f1e-2d3b4a5c6e7f with {\"nin\": \"<11 digits>\"}, then try again."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Try again. `try_again`: the NIN couldn't be checked; nothing was changed or charged.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 },
-                "example": {
-                  "status": false,
-                  "data": {
-                    "code": "card_type_unavailable",
-                    "card_type": "visa-global",
-                    "next_step": "Choose another card."
-                  },
-                  "error": [
-                    "card_type_unavailable"
-                  ],
-                  "message": "This card isn't available right now. Nothing was charged."
+                "examples": {
+                  "try_again": {
+                    "summary": "try_again",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "try_again"
+                      },
+                      "error": [],
+                      "message": "We couldn't reach the NIN registry, so the NIN wasn't checked and nothing was changed. Try again in a few minutes."
+                    }
+                  }
                 }
               }
             }
@@ -3215,6 +3710,77 @@
                   "data": {},
                   "error": [],
                   "message": "card was not found"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Refused. NIN refusals carry `data.code` (`nin_required`, `nin_unverified`, `nin_in_use`); see the NIN verification guide. NIN refusals carry `data.code` (`nin_required`, `nin_unverified`, `nin_in_use`); see the NIN verification guide.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "nin_required": {
+                    "summary": "nin_required: the customer has no NIN on file",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "nin_required",
+                        "customer_id": "c8f3a1d2-5b7e-4c9a-9f1e-2d3b4a5c6e7f",
+                        "field": "nin",
+                        "feature": "card_funding"
+                      },
+                      "error": [],
+                      "message": "This customer needs a verified NIN first. Add it with PATCH /v1/customers/c8f3a1d2-5b7e-4c9a-9f1e-2d3b4a5c6e7f with {\"nin\": \"<11 digits>\"} (it is checked against the customer's name and date of birth), then try again."
+                    }
+                  },
+                  "nin_unverified_customer": {
+                    "summary": "nin_unverified: the customer's NIN isn't verified",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "nin_unverified",
+                        "customer_id": "c8f3a1d2-5b7e-4c9a-9f1e-2d3b4a5c6e7f",
+                        "field": "nin",
+                        "feature": "card_funding",
+                        "reason": "details_changed"
+                      },
+                      "error": [],
+                      "message": "This customer's NIN isn't verified: The customer's name or date of birth changed after the NIN was verified. Correct the details and send the NIN again with PATCH /v1/customers/c8f3a1d2-5b7e-4c9a-9f1e-2d3b4a5c6e7f with {\"nin\": \"<11 digits>\"}, then try again."
+                    }
+                  }
+                },
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationError422"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Try again. `try_again`: the NIN couldn't be checked; nothing was changed or charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "try_again": {
+                    "summary": "try_again",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "try_again"
+                      },
+                      "error": [],
+                      "message": "We couldn't reach the NIN registry, so the NIN wasn't checked and nothing was changed. Try again in a few minutes."
+                    }
+                  }
                 }
               }
             }
@@ -8435,6 +9001,12 @@
           },
           "proof_of_funds": {
             "$ref": "#/components/schemas/ProofOfFunds"
+          },
+          "nin": {
+            "type": "string",
+            "pattern": "^[0-9]{11}$",
+            "example": "12345678901",
+            "description": "The customer's 11-digit NIN, to verify or replace. Checked against NIMC with the customer's name and date of birth as this request leaves them; a refusal changes nothing."
           }
         }
       },
@@ -8511,6 +9083,12 @@
           },
           "proof_of_funds": {
             "$ref": "#/components/schemas/ProofOfFunds"
+          },
+          "nin": {
+            "type": "string",
+            "pattern": "^[0-9]{11}$",
+            "example": "12345678901",
+            "description": "The customer's 11-digit NIN. Checked against NIMC with first_name, last_name and date_of_birth before the customer is created; a refusal creates nothing. A `documents[]` entry with id_type `nin` is checked the same way. Rolling out: reaches live before 23 December 2026."
           }
         }
       },
@@ -8621,6 +9199,12 @@
               "male",
               "female"
             ]
+          },
+          "nin": {
+            "type": "string",
+            "pattern": "^[0-9]{11}$",
+            "example": "12345678901",
+            "description": "Send when the customer has no verified NIN. Checked against NIMC with the customer's name and date of birth (on file, or the customer_* details of a new customer) before the account is opened; a refusal opens nothing and creates no customer. Can't replace a NIN that's already verified. Rolling out: reaches live before 23 December 2026."
           }
         },
         "description": "Name the customer with `customer_id` or `customer_reference` (exactly one is required). The `customer_*` fields are read only when the customer does not exist yet."
@@ -8716,6 +9300,12 @@
             "pattern": "^[0-9]{11}$",
             "description": "The customer's BVN, used for this account when none is on file (Nombank opens accounts only against a BVN or NIN). Must match the BVN verified for the customer, if any.",
             "example": "22212345678"
+          },
+          "nin": {
+            "type": "string",
+            "pattern": "^[0-9]{11}$",
+            "example": "12345678901",
+            "description": "Send when the customer has no verified NIN. Checked against NIMC with the customer's name and date of birth (on file, or the customer_* details of a new customer) before the account is opened; a refusal opens nothing and creates no customer. Can't replace a NIN that's already verified. Rolling out: reaches live before 23 December 2026."
           }
         },
         "description": "Name the customer with `customer_id` or `customer_reference` (exactly one is required). The `customer_*` fields are read only when the customer does not exist yet."
@@ -9855,6 +10445,9 @@
               "null"
             ],
             "description": "Your own id for the customer; `null` if you set none."
+          },
+          "nin": {
+            "$ref": "#/components/schemas/CustomerNIN"
           }
         }
       },
@@ -9967,6 +10560,37 @@
           "expected_minutes",
           "as_of"
         ]
+      },
+      "CustomerNIN": {
+        "type": "object",
+        "description": "The customer's NIN check. Present once a NIN has been checked; the full NIN is never returned.",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
+          "last4": {
+            "type": "string",
+            "description": "The NIN's last four digits; empty unless verified.",
+            "example": "8901"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "details_do_not_match",
+              "not_checked",
+              "details_changed"
+            ],
+            "description": "Why the NIN isn't verified (unverified only)."
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       }
     },
     "securitySchemes": {

@@ -1,0 +1,153 @@
+---
+title: "NIN verification"
+slug: "customers/nin-verification"
+---
+
+From **Wednesday 23 December 2026, 10:00 WAT** (live), we open no account for one of your customers until that customer has a **NIN verified against NIMC**. The sandbox enforces it from **16 December 2026**, so you can test now.
+
+## What needs a verified NIN
+
+| Request | Who needs a verified NIN |
+|---|---|
+| [`POST /v1/virtual-accounts/create`](/api-reference/virtual-accounts/create), NGN | Every customer |
+| [`POST /v1/virtual-accounts/create`](/api-reference/virtual-accounts/create), any other currency (USD, …) | A Nigerian customer |
+| [`POST /v1/virtual-accounts/dynamic`](/api-reference/virtual-accounts/dynamic) (one-time accounts) | Every customer |
+| [`POST /v1/cards/create`](/api-reference/cards/create) and card funding (`POST /v1/cards/{id}/deposit`) | A Nigerian customer |
+
+**Existing accounts and cards keep working.** Payments into them are credited as before. Only a new account, a new card or new card funding needs the NIN.
+
+A customer is **Nigerian** when anything you've sent us says so: `country_code` `NG`, an address or document in Nigeria, or a BVN or NIN on file. Once a customer reads as Nigerian, they stay that way, even if a detail is changed later.
+
+A NIN is verified once per customer, not per account or per order: once it's verified, every account for that customer goes through.
+
+## Three ways to send the NIN
+
+Send the customer's 11-digit NIN with their **first name, last name and date of birth** exactly as NIMC holds them. We check all four together.
+
+1. **When you create the customer.** Send `nin` in [`POST /v1/customers`](/api-reference/customers/create). A NIN document (`documents[]` with `id_type` `nin`) is checked the same way.
+2. **In the account request.** Send `nin` in [`POST /v1/virtual-accounts/create`](/api-reference/virtual-accounts/create) or [`/dynamic`](/api-reference/virtual-accounts/dynamic). It works for an existing customer and for a customer the request creates from its `customer_*` details.
+3. **On an existing customer.** Send `nin` in [`PATCH /v1/customers/{id}`](/api-reference/customers/update). This is also how you replace a NIN that's already verified.
+
+<Info>
+**Rolling out:** `nin` on customer create and in the account requests (ways 1 and 2), one-time accounts, and accounts in currencies other than NGN reach live before 23 December 2026. The PATCH (way 3) works today.
+</Info>
+
+```bash
+curl -X PATCH https://api.platnova.com/v1/customers/{customer_id} \
+  -H "X-API-KEY: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "nin": "12345678901" }'
+```
+
+If the NIN doesn't match, nothing is changed: no customer is created, no account is opened and nothing is charged. Fix the details and send them again.
+
+## Reading the result
+
+The customer object carries `nin` once a NIN has been checked. We only ever return the last four digits, never the number:
+
+```json
+"nin": {
+  "status": "verified",
+  "last4": "8901",
+  "checked_at": "2026-12-17T09:14:03Z"
+}
+```
+
+`status` is `verified` or `unverified`. An unverified check carries `reason` (see below) and no `last4`. A customer with no `nin` has never had a NIN checked.
+
+If you change the customer's first name, last name or date of birth after the NIN was verified, the NIN no longer counts as verified (`reason` `details_changed`). Send the NIN again with the corrected details.
+
+## Refusals
+
+Every refusal comes **before** anything is charged or opened, and before an `Idempotency-Key` is used. So after you fix the NIN, you can retry the same request with the same key: it's judged afresh.
+
+| Status | `data.code` | When | What to do |
+|---|---|---|---|
+| `422` | `nin_required` | The customer has no NIN on file. `data.customer_id`, `data.field` (`nin`) and `data.feature` say who and what. | Send the NIN (any of the three ways), then retry |
+| `422` | `nin_unverified` | A NIN was sent but isn't verified. `data.reason` says why (table below). | Check the NIN, name and date of birth with the customer and send them again |
+| `422` | `nin_in_use` | This NIN is already verified for another of your customers. One person is one customer. | Use that customer instead |
+| `429` | `too_many_nin_attempts` | Too many checks that didn't match today, for this customer, your business or this NIN. Nothing was tried. | Confirm the details with the customer and try again tomorrow |
+| `503` | `try_again` | We couldn't reach the registry, or couldn't read the customer's check. Nothing was changed or charged. | Retry in a minute |
+| `422` | — | `nin` isn't 11 digits, `nin` and a NIN document name different numbers, or the date of birth is missing. `errors.nin` or `errors.date_of_birth` says which. | Fix the field |
+
+`data.reason` on `nin_unverified`:
+
+| `data.reason` | Meaning |
+|---|---|
+| `details_do_not_match` | The NIN, first name, last name and date of birth don't match a NIMC record together |
+| `not_checked` | A NIN is on file (for example as a document) but hasn't been checked yet |
+| `details_changed` | The customer's name or date of birth changed after the NIN was verified |
+
+`data.feature` on `nin_required` and `nin_unverified` names what was refused: `naira_account` (an NGN account), `foreign_account` (an account in another currency), `one_time_account`, `card` or `card_funding`.
+
+### Examples
+
+```json nin_required
+{
+  "status": false,
+  "data": {
+    "code": "nin_required",
+    "customer_id": "c8f3a1d2-5b7e-4c9a-9f1e-2d3b4a5c6e7f",
+    "field": "nin",
+    "feature": "naira_account"
+  },
+  "error": [],
+  "message": "This customer needs a verified NIN first. Add it with PATCH /v1/customers/c8f3a1d2-5b7e-4c9a-9f1e-2d3b4a5c6e7f with {\"nin\": \"<11 digits>\"} (it is checked against the customer's name and date of birth), then try again."
+}
+```
+
+```json nin_unverified
+{
+  "status": false,
+  "data": {
+    "code": "nin_unverified",
+    "field": "nin",
+    "reason": "details_do_not_match"
+  },
+  "error": [],
+  "message": "The NIN couldn't be verified: The NIN, name and date of birth don't match a NIMC record together. Check the NIN, first_name, last_name and date_of_birth with the customer and send them again. Nothing was changed."
+}
+```
+
+```json nin_in_use
+{
+  "status": false,
+  "data": { "code": "nin_in_use", "field": "nin" },
+  "error": [],
+  "message": "This NIN is already verified for another of your customers. One person is one customer: use that customer instead. Nothing was changed."
+}
+```
+
+```json too_many_nin_attempts
+{
+  "status": false,
+  "data": { "code": "too_many_nin_attempts", "field": "nin" },
+  "error": [],
+  "message": "Too many NIN checks that didn't match today, so this one wasn't tried. Confirm the NIN, name and date of birth with the customer and try again tomorrow. Nothing was changed."
+}
+```
+
+```json try_again
+{
+  "status": false,
+  "data": { "code": "try_again" },
+  "error": [],
+  "message": "We couldn't reach the NIN registry, so the NIN wasn't checked and nothing was changed. Try again in a few minutes."
+}
+```
+
+```json field error
+{
+  "status": "error",
+  "message": "Validation failed",
+  "errors": { "nin": ["Use the customer's 11-digit NIN."] }
+}
+```
+
+Branch on the HTTP status and `data.code`, not on `message`: the wording may change.
+
+## Testing in the sandbox
+
+The sandbox enforces the requirement from 16 December 2026. It doesn't call NIMC: **any 11-digit NIN is accepted** with the name and date of birth you send. Every refusal above can still happen there (`nin_required`, `nin_in_use`, the field errors), so you can test your handling before live.
+
+Use made-up numbers in the sandbox, never a real person's NIN.

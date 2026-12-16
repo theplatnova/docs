@@ -6,3 +6,7 @@ openapi: "POST /v1/cards/{card_id}/deposit"
 ## Overview
 
 Add funds to a specific card. This endpoint allows you to deposit money into a card from your business wallet. The deposit will be processed and the card balance will be updated accordingly.
+
+## NIN
+
+For a Nigerian customer, this needs a NIN verified against NIMC. From **23 December 2026, 10:00 WAT** on live (now in the sandbox), a customer without one is refused with `422` `nin_required` or `nin_unverified` before anything is charged. Existing cards keep working. See [NIN verification](/customers/nin-verification).

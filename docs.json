@@ -36,6 +36,7 @@
             "pages": [
               "customers/overview",
               "customers/onboarding",
+              "customers/nin-verification",
               "customers/proof-of-funds-options",
               "customers/kyc"
             ]

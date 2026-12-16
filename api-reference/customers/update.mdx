@@ -14,6 +14,7 @@ All fields are optional:
 | Field | Description |
 | --- | --- |
 | `reference` | Set or change your own id for the customer (1–64 characters of letters, digits and `_ . : -`, unique within your business). A reference another of your customers has answers `400` `duplicate_customer_reference` with that customer's `id` |
+| `nin` | The customer's 11-digit NIN, checked against NIMC with the customer's name and date of birth (see [NIN](#nin)) |
 | `date_of_birth` | `YYYY-MM-DD` |
 | `address` | Same shape as on [create customer](/api-reference/customers/create); `address.document` is a base64 string when provided |
 | `first_name`, `last_name`, `phone`, `gender`, `country_code` | Profile fields |
@@ -36,3 +37,14 @@ For `passport`, `resident_id`, `drivers_license`, `national_id`, `voters_card`, 
 Optional object with: `employment_status`, `occupation`, `primary_purpose`, `source_of_funds`, `expected_monthly_pay`.
 
 Use the **Field** values from the reference tables in your JSON (not free-text labels). See [Proof of funds options](/customers/proof-of-funds-options).
+
+## NIN
+
+Send `nin` to verify the customer's NIN, or to replace one that's verified. A customer needs a verified NIN before you can open an account for them (see [NIN verification](/customers/nin-verification)).
+
+- The NIN is checked against NIMC with the customer's first name, last name and date of birth, as this request leaves them. Send `date_of_birth` too if the customer has none on file: without it the answer is a field error on `date_of_birth`.
+- A `documents[]` entry with `id_type` `nin` is checked the same way. Sending `nin` and a NIN document with different numbers is a field error on `nin`.
+- If the NIN doesn't match, **nothing in the request is changed**. On a match the response carries `nin`: `{"status": "verified", "last4": "8901", "checked_at": "…"}`.
+- Changing `first_name`, `last_name` or `date_of_birth` later means the NIN no longer counts as verified (`reason` `details_changed`). Send the NIN again with the change.
+
+The refusals (`nin_unverified`, `nin_in_use`, `too_many_nin_attempts`, `try_again`) and their examples are in [NIN verification](/customers/nin-verification#refusals).
