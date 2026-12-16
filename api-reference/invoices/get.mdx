@@ -1,8 +1,10 @@
 ---
-title: "Get Invoice"
+title: "Get Invoice by Number"
 openapi: "GET /v1/invoices/view/{number}"
 ---
 
 ## Overview
 
-Retrieve invoice details by invoice number. This endpoint can be used by customers to view their invoices or by your system to retrieve invoice information.
+Retrieve an invoice by its invoice number. This call needs no authentication: it is what the customer's invoice page uses.
+
+The other invoice routes (create, list, get by id, resend and status changes) accept only a signed-in dashboard session, not an API key, so they are not part of this reference. See [Invoices](/invoices/overview).

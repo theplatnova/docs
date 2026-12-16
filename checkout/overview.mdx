@@ -3,11 +3,11 @@ title: "Overview"
 slug: "checkout/overview"
 ---
 
-Checkout lets your business create a hosted payment session for a customer and redirect them to a Platnova payment page. You create the checkout with amount, currency, and payment options, then send the generated `url` to the customer to complete payment.
+Checkout lets your business create a hosted payment session for a customer and redirect them to a Platnova payment page. You create the checkout with the customer's email, the amount and the currency, then send the generated `url` to the customer to complete payment. The page offers every payment method that is live for the currency.
 
 ## How checkout works
 
-1. **Create checkout** using `POST /v1/checkout` with customer email, amount, currency, and payment options.
+1. **Create checkout** using `POST /v1/checkout` with customer email, amount and currency.
 2. **Redirect customer** to the returned hosted checkout `url`.
 3. **Track status** by fetching the checkout with `GET /v1/checkout/{id}`.
 

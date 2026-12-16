@@ -3,23 +3,32 @@ title: "Overview"
 slug: "invoices/overview"
 ---
 
-Invoices let you bill a customer by email with line items, due date, and payment methods. You create an invoice (who to bill, what for, when it’s due, how they can pay); we generate an invoice number; the customer can view the invoice by that number and pay using the methods you configured. Status (pending, paid, cancelled) can be updated via the API or automatically when payment is received.
+Invoices let you bill a customer by email with line items, a due date, and the accounts they can pay into. You create the invoice; we give it an invoice number and, on its send date, email the customer a link to it; the customer views the invoice and pays; you mark it paid.
+
+<Warning>
+**Invoices are created and managed in the dashboard, not with an API key.** The `/v1/invoices` routes accept only a signed-in dashboard session. A request with `X-API-KEY` answers `403` "permission denied". The one exception is viewing an invoice by its number, which needs no authentication (see [Invoice management](/invoices/management#view-an-invoice-by-number)).
+</Warning>
 
 ## What an invoice is
 
-An invoice is a bill you send to a user in your entity—identified by **email**. It has **items** (name, quantity, unit price, currency, total), optional **charges** (tax, discount, fee, shipping), and a **payment_schedule**: when it’s due, when it’s sent, which payment methods are allowed, and optional reminders. Each invoice gets a unique **invoice_number** (e.g. INV20260130001) that the customer uses to view and pay.
+An invoice is a bill you send to a customer in your business, identified by **email**. It has **items** (name, quantity, unit price, currency), optional **charges** (tax, discount, fee, shipping), an optional **note**, and a **payment schedule**: when it is sent, when it is due, whether it repeats, and the accounts the customer can pay into. Each invoice gets a unique **invoice_number** (`INV` followed by 10 letters and digits) that the customer uses to view it.
 
 ## Lifecycle
 
-1. **Create** — You send email, items, and payment_schedule (and optionally charges, note). The API returns the invoice with id, invoice_number, and status (e.g. pending).
-2. **Customer views** — They open the invoice by number (e.g. GET `/v1/invoices/view/INV20260130001`) and see line items, total, and payment instructions.
-3. **Payment** — They pay using one of the methods you set; when payment is received, status can move to paid (depending on your setup).
-4. **Manage** — You can list invoices, get one by number, and update status (e.g. mark paid or cancel) with PATCH `/v1/invoices/{uid}/status`.
+1. **Create**: in the dashboard, choose the customer, add items, and set the schedule and payment methods. The invoice starts `pending`.
+2. **Customer views**: on the send date we email the customer a link to `https://business.platnova.com/invoices/view/{invoice_number}`, where they see the items, the total and how to pay.
+3. **Reminders**: we email the customer again on the due date (for a repeating invoice, on each due date until its end date). An invoice still open on its due date (for a repeating invoice, its last one) becomes `overdue`.
+4. **Paid or cancelled**: a payment into your account does not change the invoice's status. Mark it `paid` yourself once you see the payment in your [transactions](/transactions/viewing), or `cancelled` if you withdraw it.
 
-## What you need to create one
+## Statuses
 
-- **email** — The user (customer) in your entity to invoice.
-- **items** — At least one line item: name, unit_price, quantity, currency, total.
-- **payment_schedule** — type (one_time or re_occurring), due_date, send_date, payment_methods (e.g. bank_transfer + bank code), and optionally reminders and reminder_timing.
+| Status | Meaning |
+|---|---|
+| `pending` | Open and not yet due. |
+| `overdue` | Open, and its due date has come. Set by us, not by you. |
+| `paid` | You marked it paid. Final. |
+| `cancelled` | You cancelled it. Final. |
 
-Optional: **charges** (tax, discount, fee, shipping with amount, type, enabled) and **note**. For full request shape, see [Creating invoices](/invoices/creating) and the [Create invoice](/api-reference/invoices/create) API reference.
+A `pending` or `overdue` invoice can be marked `paid` or `cancelled`. A `paid` or `cancelled` invoice can't change again. See [Invoice management](/invoices/management).
+
+To create one, see [Creating invoices](/invoices/creating).

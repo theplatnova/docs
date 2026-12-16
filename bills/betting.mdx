@@ -85,11 +85,12 @@ While betting top-ups are unavailable on our side, new purchases are refused **b
 
 ## Errors
 
-Refusals carry a stable code in `error[0]` and `data.code`:
+Refusals carry a stable code in `error[0]` and `data.code`. A missing or malformed field is the exception: it answers `422` in the [validation shape](/errors#2-validation-failure-http-422), with `status: "error"` and the problems listed by field in `errors`.
 
 | HTTP | Code | When |
 |---|---|---|
-| 400 | (validation) | A required field is missing or malformed. |
+| 422 | (validation) | A required field is missing or malformed. |
+| 400 | | The body is empty or not JSON ("The body must be JSON."). |
 | 400 | | Bills is not enabled for your business. |
 | 404 | `bill_not_found` | No top-up with that `id` or `reference` on your business. |
 | 409 | `duplicate_reference` | The `reference` is already used; the existing top-up is in `data.bill`. |
@@ -119,8 +120,8 @@ Subscribe your endpoint to `bill.success`, `bill.failed` and `bill.reversed` (or
     "reference": "order-1042",
     "product": "betting",
     "biller": "bet9ja",
-    "customer_id": "Hassan3330",
-    "customer_name": "HASSANA SAIDU",
+    "customer_id": "customer1042",
+    "customer_name": "JANE DOE",
     "amount": 1000,
     "fee": 0,
     "currency": "NGN",
@@ -132,6 +133,19 @@ Subscribe your endpoint to `bill.success`, `bill.failed` and `bill.reversed` (or
 On `bill.failed` and `bill.reversed`, `status` is `failed` or `reversed` and `failure_reason` is set; `amount` and `fee` are already back in your wallet.
 
 Webhooks are retried if your endpoint does not answer `2xx`, so the same event can arrive more than once. Use `data.id` or `data.reference` to process each top-up once.
+
+## Testing in the sandbox
+
+On the sandbox (`https://sandbox.api.platnova.co`), no real biller is called. The outcome depends on the last four digits of `customer_id`:
+
+| `customer_id` ends in | What happens |
+|---|---|
+| `0000` | `validate` and the purchase answer `422 invalid_customer`. |
+| `2222` | The biller refuses the top-up: it ends `failed` and `amount` and `fee` go back to your wallet. |
+| `3333` | The top-up stays `processing`, then succeeds about two minutes later. |
+| anything else | `validate` answers with `customer_name` `SANDBOX CUSTOMER`, and the top-up succeeds. |
+
+The sandbox biller list is a short test list, not the live one.
 
 ## Endpoints
 

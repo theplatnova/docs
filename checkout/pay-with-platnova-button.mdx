@@ -106,6 +106,8 @@ See [Initiating checkout](/checkout/initiating-checkout) for every request field
 - `"customer"` (the default, used when you leave it out): the fee is added on top, so the customer pays `amount` plus the fee and you receive `amount`.
 - `"merchant"`: the customer pays exactly `amount`, and you receive `amount` less the fee.
 
+Bank transfer (`bank_transfer`) is the exception: the customer is given an account for exactly `amount`, and the fee comes out of what arrives, so you receive `amount` less the fee whichever you choose.
+
 ```json
 {
   "amount": 25000,
@@ -214,7 +216,7 @@ After a successful payment, the checkout shows a confirmation and then sends the
 Confirm the payment from your server before you fulfil the order. Use either or both of these:
 
 - **Webhook (recommended).** [Configure a webhook](/webhooks/overview) for `checkout.paid`, and `checkout.failed` if you want to hear about payments that did not settle. The event's `data.checkout_id` matches the `id` you saved in step 1. `data.amount` is what you are credited, `data.paid_amount` is what the customer paid, and `data.reference` is the payment reference.
-- **Retrieve the checkout.** Call [`GET /v1/checkout/{id}`](/checkout/retrieving-checkout). A paid checkout has `status: "success"` with `paid_at` and `payment_reference`. An unpaid one stays `pending`. After 7 days the checkout is gone and this answers `404`, paid or not, so confirm payments with [Verify payment](/payments/verification) using the checkout `id`, which keeps working.
+- **Retrieve the checkout.** Call [`GET /v1/checkout/{id}`](/checkout/retrieving-checkout). A paid checkout has `status: "success"` with `paid_at`, `payment_reference`, `payment_method` and `paid_amount`. An unpaid one stays `pending`, and reads `expired` after 7 days. Anyone with the id can read this call, so confirm payments with [Verify payment](/payments/verification) using the checkout `id` before you fulfil.
 
 Check that the amount and currency match your order before you mark it paid.
 
@@ -242,3 +244,14 @@ Email clients often block SVG, so use the PNG there. To see every variant live, 
 ## Testing in sandbox
 
 Point your server at `https://sandbox.api.platnova.co` with your sandbox API key. Sandbox checkout links live on Platnova's sandbox checkout host, and the button accepts them exactly as it accepts live ones. See [Environments](/environments).
+
+No real money moves in the sandbox. When the payer starts a card, USSD, OPay, pay-with-bank or other charge on a sandbox checkout, the page shows the charge as a sandbox charge. Settle it yourself with your sandbox API key:
+
+```bash
+curl -X POST 'https://sandbox.api.platnova.co/v1/sandbox/simulate/checkout-charge' \
+  -H 'X-API-Key: YOUR_SANDBOX_API_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{ "reference": "THE_CHARGE_REFERENCE", "outcome": "success" }'
+```
+
+`reference` is the charge's own reference, which the payment page receives when it opens the charge (the response to `POST /v1/checkout/{id}/charges`); it is not the checkout `id`. `outcome` is `success` (the default) or `failed`. The charge then goes through the same code as a live one: on `success` your wallet is credited and `checkout.paid` is sent; `failed` fails it as a declined payment would. A reference that isn't a sandbox charge of your business answers `404` with `data.code` `charge_not_found`.

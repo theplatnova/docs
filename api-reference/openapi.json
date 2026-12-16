@@ -5247,7 +5247,7 @@
     "/v1/links": {
       "post": {
         "summary": "Create payment link",
-        "description": "Create a shareable payment link",
+        "description": "Create a shareable payment link. Send the payer to `https://pay.platnova.com?link_id={url}`, using the `url` code in the response.",
         "operationId": "createLink",
         "tags": [
           "Payment Link"
@@ -5264,7 +5264,7 @@
                 "description": "Payment for services",
                 "amount": 50000,
                 "currency": "NGN",
-                "expires_at": "2026-02-28T23:59:59Z",
+                "expires_at": "2027-06-30T23:59:59Z",
                 "customer": {
                   "can_set_price": false
                 },
@@ -5273,7 +5273,10 @@
                   "payment_methods": [
                     {
                       "id": "bank_transfer",
-                      "value": "058"
+                      "value": "9b2f6a10-3c4d-4e5f-8a7b-1c2d3e4f5a6b"
+                    },
+                    {
+                      "id": "card"
                     }
                   ]
                 }
@@ -5283,7 +5286,7 @@
         },
         "responses": {
           "200": {
-            "description": "Payment link created successfully",
+            "description": "Payment link created",
             "content": {
               "application/json": {
                 "schema": {
@@ -5293,41 +5296,7 @@
                       "type": "boolean"
                     },
                     "data": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "description": "Link UID"
-                        },
-                        "title": {
-                          "type": "string"
-                        },
-                        "description": {
-                          "type": "string"
-                        },
-                        "amount": {
-                          "type": "number"
-                        },
-                        "url": {
-                          "type": "string",
-                          "description": "Shareable URL path"
-                        },
-                        "status": {
-                          "type": "integer"
-                        },
-                        "expires_at": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "created_at": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "updated_at": {
-                          "type": "string",
-                          "format": "date-time"
-                        }
-                      }
+                      "$ref": "#/components/schemas/PaymentLink"
                     },
                     "error": {
                       "type": "array",
@@ -5342,7 +5311,7 @@
             }
           },
           "400": {
-            "description": "Bad request (e.g. payment methods required, amount required when customer cannot set price, invalid payment method)",
+            "description": "Refused, e.g. payment methods required, amount required when customer cannot set price, invalid payment method, a method that can't be used on a link, or a bank_transfer account or wallet that isn't yours",
             "content": {
               "application/json": {
                 "schema": {
@@ -5440,39 +5409,7 @@
                         "items": {
                           "type": "array",
                           "items": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string"
-                              },
-                              "title": {
-                                "type": "string"
-                              },
-                              "description": {
-                                "type": "string"
-                              },
-                              "amount": {
-                                "type": "number"
-                              },
-                              "url": {
-                                "type": "string"
-                              },
-                              "status": {
-                                "type": "integer"
-                              },
-                              "expires_at": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "created_at": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "updated_at": {
-                                "type": "string",
-                                "format": "date-time"
-                              }
-                            }
+                            "$ref": "#/components/schemas/PaymentLink"
                           }
                         },
                         "page": {
@@ -5529,7 +5466,7 @@
     "/v1/links/{uid}/stats": {
       "get": {
         "summary": "Get payment link (with stats)",
-        "description": "Retrieve a payment link by UID including statistics (total_revenue, total_transactions, total_users, total_views, payment_details).",
+        "description": "Retrieve a payment link by its `id` with totals (total_revenue, total_transactions, total_users, total_views).",
         "operationId": "getLink",
         "tags": [
           "Payment Link"
@@ -5539,16 +5476,16 @@
             "name": "uid",
             "in": "path",
             "required": true,
-            "description": "Payment link UID",
+            "description": "The link's `id` (not its `url` code)",
             "schema": {
               "type": "string"
             },
-            "example": "lnk_43a2b75e5c59429e872a"
+            "example": "5c1e8f2a-7b3d-4a9e-b6c4-2d8f0a1e3b57"
           }
         ],
         "responses": {
           "200": {
-            "description": "Payment link with stats retrieved successfully",
+            "description": "Payment link with stats",
             "content": {
               "application/json": {
                 "schema": {
@@ -5558,54 +5495,7 @@
                       "type": "boolean"
                     },
                     "data": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "title": {
-                          "type": "string"
-                        },
-                        "description": {
-                          "type": "string"
-                        },
-                        "amount": {
-                          "type": "number"
-                        },
-                        "url": {
-                          "type": "string"
-                        },
-                        "status": {
-                          "type": "integer"
-                        },
-                        "expires_at": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "created_at": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "updated_at": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "total_revenue": {
-                          "type": "number"
-                        },
-                        "total_transactions": {
-                          "type": "integer"
-                        },
-                        "total_users": {
-                          "type": "integer"
-                        },
-                        "total_views": {
-                          "type": "integer"
-                        },
-                        "payment_details": {
-                          "type": "object"
-                        }
-                      }
+                      "$ref": "#/components/schemas/PaymentLinkWithStats"
                     },
                     "error": {
                       "type": "array",
@@ -5620,7 +5510,17 @@
             }
           },
           "400": {
-            "description": "Bad request (link not found or not owned by entity)",
+            "description": "No link with that id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The link belongs to another business",
             "content": {
               "application/json": {
                 "schema": {
@@ -5632,85 +5532,28 @@
         }
       }
     },
-    "/v1/invoices": {
-      "post": {
-        "summary": "Create invoice",
-        "description": "",
-        "operationId": "createInvoice",
+    "/v1/links/options": {
+      "get": {
+        "summary": "Payment methods on links",
+        "description": "The methods the payment page offers on your links in a currency. Every live method is offered, whatever a link lists.",
+        "operationId": "getLinkOptions",
         "tags": [
-          "Invoice"
+          "Payment Link"
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateInvoiceRequest"
-              },
-              "example": {
-                "email": "customer@example.com",
-                "note": "Thank you for your business",
-                "items": [
-                  {
-                    "name": "Consulting",
-                    "unit_price": 150,
-                    "quantity": 2,
-                    "currency": "NGN",
-                    "total": 300
-                  },
-                  {
-                    "name": "Setup fee",
-                    "unit_price": 50,
-                    "quantity": 1,
-                    "currency": "NGN",
-                    "total": 50
-                  }
-                ],
-                "charges": {
-                  "discount": {
-                    "amount": "0",
-                    "type": "flat",
-                    "enabled": false
-                  },
-                  "tax": {
-                    "amount": "7.5",
-                    "type": "percentage",
-                    "enabled": true
-                  },
-                  "fee": {
-                    "amount": "0",
-                    "type": "flat",
-                    "enabled": false
-                  },
-                  "shipping": {
-                    "amount": "0",
-                    "type": "flat",
-                    "enabled": false
-                  }
-                },
-                "payment_schedule": {
-                  "type": "one_time",
-                  "due_date": "2026-02-15T23:59:59Z",
-                  "send_date": "2026-01-30T00:00:00Z",
-                  "payment_methods": [
-                    {
-                      "id": "bank_transfer",
-                      "value": "058"
-                    }
-                  ],
-                  "reminders": true,
-                  "reminder_timing": {
-                    "type": "before_due_date",
-                    "days": 3
-                  }
-                }
-              }
-            }
+        "parameters": [
+          {
+            "name": "currency",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "NGN"
           }
-        },
+        ],
         "responses": {
           "200": {
-            "description": "Invoice created successfully",
+            "description": "The methods",
             "content": {
               "application/json": {
                 "schema": {
@@ -5722,45 +5565,24 @@
                     "data": {
                       "type": "object",
                       "properties": {
-                        "id": {
+                        "currency": {
                           "type": "string",
-                          "description": "Invoice UID"
+                          "example": "NGN"
                         },
-                        "invoice_number": {
-                          "type": "string"
-                        },
-                        "items": {
+                        "methods": {
                           "type": "array",
                           "items": {
-                            "type": "object"
-                          }
-                        },
-                        "subtotal": {
-                          "type": "string"
-                        },
-                        "total": {
-                          "type": "string"
-                        },
-                        "charges": {
-                          "type": "object"
-                        },
-                        "note": {
-                          "type": "string"
-                        },
-                        "status": {
-                          "type": "string",
-                          "enum": [
-                            "pending",
-                            "paid",
-                            "cancelled"
+                            "type": "string"
+                          },
+                          "example": [
+                            "tag_transfer",
+                            "bank_transfer",
+                            "card",
+                            "ussd",
+                            "opay",
+                            "bank_account",
+                            "crypto"
                           ]
-                        },
-                        "payment_schedule": {
-                          "type": "object"
-                        },
-                        "created_at": {
-                          "type": "string",
-                          "format": "date-time"
                         }
                       }
                     },
@@ -5776,49 +5598,388 @@
               }
             }
           },
-          "400": {
-            "description": "Bad request (user not found, payment methods required, invalid payment method)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "422": {
-            "description": "Validation error",
+            "description": "unsupported_currency: no wallet of yours can hold that currency",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationError422"
-                },
-                "example": {
-                  "error": {
-                    "email": [
-                      "This field is required"
-                    ],
-                    "items": [
-                      "This field is required"
-                    ],
-                    "payment_schedule": [
-                      "This field is required"
-                    ]
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "message": {
+                      "type": "string"
+                    }
                   }
                 }
               }
             }
           }
         }
-      },
-      "get": {
-        "summary": "List invoices",
-        "description": "",
-        "operationId": "listInvoices",
+      }
+    },
+    "/v1/links/{uid}": {
+      "patch": {
+        "summary": "Update payment link",
+        "description": "Change title, description or expires_at. Only the fields sent change. amount, currency, customer and payment can't change. Giving an EXPIRED link a future end date (or null) makes it ACTIVE again.",
+        "operationId": "updateLink",
         "tags": [
-          "Invoice"
+          "Payment Link"
         ],
         "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "description": "The link's `id` (not its `url` code)",
+            "schema": {
+              "type": "string"
+            },
+            "example": "5c1e8f2a-7b3d-4a9e-b6c4-2d8f0a1e3b57"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 100
+                  },
+                  "description": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 500,
+                    "description": "\"\" or null clears it"
+                  },
+                  "expires_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time",
+                    "description": "In the future; null removes the end date"
+                  }
+                }
+              },
+              "example": {
+                "expires_at": null
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PaymentLink"
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "link_not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "link_paid: the link has taken all its payments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is invalid or can't be changed; problems are listed by field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError422"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/links/{uid}/status": {
+      "patch": {
+        "summary": "Turn a payment link on or off",
+        "operationId": "updateLinkStatus",
+        "tags": [
+          "Payment Link"
+        ],
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "description": "The link's `id` (not its `url` code)",
+            "schema": {
+              "type": "string"
+            },
+            "example": "5c1e8f2a-7b3d-4a9e-b6c4-2d8f0a1e3b57"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "inactive"
+                    ]
+                  }
+                }
+              },
+              "example": {
+                "status": "inactive"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated link (also when it already had that status)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PaymentLink"
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "link_not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "link_paid, link_expired (set a new expires_at first) or link_payment_in_progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid_link_status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/links/{uid}/payments": {
+      "get": {
+        "summary": "List payments on a link",
+        "description": "Payments made through one of your links, paginated.",
+        "operationId": "listLinkPayments",
+        "tags": [
+          "Payment Link"
+        ],
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "description": "The link's `id` (not its `url` code)",
+            "schema": {
+              "type": "string"
+            },
+            "example": "5c1e8f2a-7b3d-4a9e-b6c4-2d8f0a1e3b57"
+          },
           {
             "name": "page",
             "in": "query",
@@ -5860,7 +6021,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Invoices retrieved successfully",
+            "description": "A page of payments",
             "content": {
               "application/json": {
                 "schema": {
@@ -5880,36 +6041,32 @@
                               "id": {
                                 "type": "string"
                               },
-                              "invoice_number": {
-                                "type": "string"
-                              },
-                              "items": {
-                                "type": "array"
-                              },
-                              "subtotal": {
-                                "type": "string"
-                              },
-                              "total": {
-                                "type": "string"
-                              },
-                              "charges": {
-                                "type": "object"
-                              },
-                              "note": {
-                                "type": "string"
-                              },
-                              "status": {
+                              "email": {
                                 "type": "string",
-                                "enum": [
-                                  "pending",
-                                  "paid",
-                                  "cancelled"
-                                ]
+                                "description": "The payer's email"
                               },
-                              "payment_schedule": {
-                                "type": "object"
+                              "amount": {
+                                "type": "number"
+                              },
+                              "currency": {
+                                "type": "string"
+                              },
+                              "payment_method": {
+                                "type": "string"
+                              },
+                              "completed": {
+                                "type": "boolean",
+                                "description": "false until the payment has settled"
+                              },
+                              "meta": {
+                                "type": "object",
+                                "description": "transaction_ref, paid_amount, actual_amount (credited), fee, and for bank transfers the sender's account"
                               },
                               "created_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "updated_at": {
                                 "type": "string",
                                 "format": "date-time"
                               }
@@ -5922,22 +6079,7 @@
                         "size": {
                           "type": "integer"
                         },
-                        "max_page": {
-                          "type": "integer"
-                        },
-                        "total_pages": {
-                          "type": "integer"
-                        },
                         "total": {
-                          "type": "integer"
-                        },
-                        "last": {
-                          "type": "boolean"
-                        },
-                        "first": {
-                          "type": "boolean"
-                        },
-                        "visible": {
                           "type": "integer"
                         }
                       }
@@ -5955,7 +6097,17 @@
             }
           },
           "400": {
-            "description": "Bad request",
+            "description": "No link with that id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The link belongs to another business",
             "content": {
               "application/json": {
                 "schema": {
@@ -5970,7 +6122,7 @@
     "/v1/invoices/view/{number}": {
       "get": {
         "summary": "Get invoice by number",
-        "description": "",
+        "description": "Needs no authentication. The other invoice routes accept only a signed-in dashboard session, not an API key, so they are not in this reference. The answer is cached for up to 10 minutes.",
         "operationId": "getInvoiceByNumber",
         "tags": [
           "Invoice"
@@ -5980,11 +6132,11 @@
             "name": "number",
             "in": "path",
             "required": true,
-            "description": "Invoice number (e.g. INVxxxxxxxxxx)",
+            "description": "Invoice number (INV followed by 10 letters and digits)",
             "schema": {
               "type": "string"
             },
-            "example": "INV20260130001"
+            "example": "INVA1B2C3D4E5"
           }
         ],
         "responses": {
@@ -6026,6 +6178,7 @@
                           "type": "string",
                           "enum": [
                             "pending",
+                            "overdue",
                             "paid",
                             "cancelled"
                           ]
@@ -6034,23 +6187,34 @@
                           "type": "object"
                         },
                         "payment_details": {
-                          "type": "object",
-                          "description": "Bank/payment details when payment method supports it",
-                          "properties": {
-                            "account_name": {
-                              "type": "string"
-                            },
-                            "account_number": {
-                              "type": "string"
-                            },
-                            "bank_name": {
-                              "type": "string"
-                            },
-                            "currency": {
-                              "type": "string"
-                            },
-                            "swift_code": {
-                              "type": "string"
+                          "type": "array",
+                          "description": "One entry per payment method on the invoice",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "The payment method: bank_transfer or tag_transfer"
+                              },
+                              "account_name": {
+                                "type": "string"
+                              },
+                              "account_number": {
+                                "type": "string"
+                              },
+                              "bank_name": {
+                                "type": "string"
+                              },
+                              "currency": {
+                                "type": "string"
+                              },
+                              "swift_code": {
+                                "type": "string"
+                              },
+                              "nova_tag": {
+                                "type": "string",
+                                "description": "tag_transfer only"
+                              }
                             }
                           }
                         },
@@ -6073,105 +6237,17 @@
             }
           },
           "400": {
-            "description": "Invoice not found",
+            "description": "No invoice with that number",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/invoices/{uid}/status": {
-      "patch": {
-        "summary": "Update invoice status",
-        "description": "",
-        "operationId": "updateInvoiceStatus",
-        "tags": [
-          "Invoice"
-        ],
-        "parameters": [
-          {
-            "name": "uid",
-            "in": "path",
-            "required": true,
-            "description": "Invoice UID",
-            "schema": {
-              "type": "string"
-            },
-            "example": "inv_43a2b75e5c59429e872a"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateInvoiceStatusRequest"
-              },
-              "example": {
-                "status": "paid"
               }
             }
           }
         },
-        "responses": {
-          "200": {
-            "description": "Invoice status updated successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "status": {
-                      "type": "boolean"
-                    },
-                    "data": {
-                      "type": "object"
-                    },
-                    "error": {
-                      "type": "array",
-                      "items": {}
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad request (invoice not found or not owned by entity)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationError422"
-                },
-                "example": {
-                  "error": {
-                    "status": [
-                      "This field is required"
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        }
+        "security": []
       }
     },
     "/v1/wallets": {
@@ -7130,7 +7206,7 @@
                   "customer_id": {
                     "type": "string",
                     "description": "The customer's ID with the biller. Its format depends on the biller: SportyBet takes a phone number.",
-                    "example": "Hassan3330"
+                    "example": "customer1042"
                   }
                 }
               }
@@ -7168,7 +7244,7 @@
                         },
                         "customer_name": {
                           "type": "string",
-                          "example": "HASSANA SAIDU"
+                          "example": "JANE DOE"
                         },
                         "can_vend": {
                           "type": "boolean"
@@ -7250,7 +7326,7 @@
                   },
                   "customer_id": {
                     "type": "string",
-                    "example": "Hassan3330"
+                    "example": "customer1042"
                   },
                   "amount": {
                     "type": "number",
@@ -7266,7 +7342,7 @@
                   "customer_name_confirmation": {
                     "type": "string",
                     "description": "The name the payer confirmed. Refused with customer_name_mismatch if it does not match the biller's.",
-                    "example": "HASSANA SAIDU"
+                    "example": "JANE DOE"
                   }
                 }
               }
@@ -7574,7 +7650,7 @@
           "Checkout"
         ],
         "security": [],
-        "description": "Needs no authentication. Returns 404 once the checkout is more than 7 days old, paid or not; confirm payments with POST /v1/payments/verify.",
+        "description": "Needs no authentication. More than 7 days after creation, a paid checkout still answers `success` with amount (then what you were credited, not the checkout amount), currency, paid_at, payment_reference, payment_method and paid_amount; one that was never paid answers `expired`. 404 means no checkout with that id was ever recorded.",
         "parameters": [
           {
             "name": "checkout_id",
@@ -7612,7 +7688,7 @@
             }
           },
           "404": {
-            "description": "checkout not found",
+            "description": "No checkout with that id",
             "content": {
               "application/json": {
                 "schema": {
@@ -8911,7 +8987,7 @@
           },
           "amount": {
             "type": "number",
-            "description": "Fixed amount; required when customer.can_set_price is false"
+            "description": "Fixed amount; required when customer.can_set_price is false, ignored when it is true"
           },
           "currency": {
             "type": "string",
@@ -8920,14 +8996,14 @@
           "expires_at": {
             "type": "string",
             "format": "date-time",
-            "description": "Optional expiry (ISO 8601)"
+            "description": "Optional end date (RFC 3339). After it the link takes no payments and its status is EXPIRED."
           },
           "customer": {
             "type": "object",
             "properties": {
               "can_set_price": {
                 "type": "boolean",
-                "description": "If true, payer can choose amount; then amount may be omitted"
+                "description": "If true, the payer chooses the amount"
               }
             }
           },
@@ -8939,201 +9015,42 @@
             "properties": {
               "limit": {
                 "type": "integer",
-                "description": "Max number of payments per link"
+                "description": "Most payments the link takes; 0 or absent means no limit. At the limit the status becomes PAID."
               },
               "payment_methods": {
                 "type": "array",
                 "items": {
                   "type": "object",
                   "required": [
-                    "id",
-                    "value"
+                    "id"
                   ],
                   "properties": {
                     "id": {
                       "type": "string",
-                      "description": "Payment method type (e.g. bank_transfer)"
+                      "enum": [
+                        "bank_transfer",
+                        "tag_transfer",
+                        "crypto",
+                        "card",
+                        "ussd",
+                        "opay",
+                        "bank_account",
+                        "mobile_money",
+                        "apple_pay",
+                        "google_pay",
+                        "foreign_bank_transfer"
+                      ]
                     },
                     "value": {
                       "type": "string",
-                      "description": "Method-specific value (e.g. bank code)"
+                      "description": "For `bank_transfer`, required: the `id` of one of your business's own bank accounts (GET /v1/virtual-accounts without customer_id), in the link's currency. Not a bank code. For any other method, optional: the `id` of one of your wallets in the link's currency (GET /v1/wallets); leave it out for your default wallet."
                     }
                   }
-                }
+                },
+                "description": "At least one. The payment page offers every method live for the link's currency whatever is listed here; an entry only says where that method's money lands.",
+                "minItems": 1
               }
             }
-          }
-        }
-      },
-      "CreateInvoiceRequest": {
-        "type": "object",
-        "required": [
-          "email",
-          "items",
-          "payment_schedule"
-        ],
-        "properties": {
-          "email": {
-            "type": "string",
-            "format": "email",
-            "description": "Email of the user (customer) in the entity to invoice"
-          },
-          "items": {
-            "type": "array",
-            "minItems": 1,
-            "items": {
-              "type": "object",
-              "properties": {
-                "name": {
-                  "type": "string"
-                },
-                "unit_price": {
-                  "type": "number"
-                },
-                "quantity": {
-                  "type": "integer"
-                },
-                "currency": {
-                  "type": "string"
-                },
-                "total": {
-                  "type": "number",
-                  "description": "Usually unit_price * quantity"
-                }
-              }
-            }
-          },
-          "charges": {
-            "type": "object",
-            "properties": {
-              "discount": {
-                "$ref": "#/components/schemas/InvoiceCharge"
-              },
-              "tax": {
-                "$ref": "#/components/schemas/InvoiceCharge"
-              },
-              "fee": {
-                "$ref": "#/components/schemas/InvoiceCharge"
-              },
-              "shipping": {
-                "$ref": "#/components/schemas/InvoiceCharge"
-              }
-            }
-          },
-          "note": {
-            "type": "string"
-          },
-          "payment_schedule": {
-            "type": "object",
-            "required": [
-              "payment_methods"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "one_time",
-                  "re_occurring"
-                ],
-                "description": "one_time or re_occurring"
-              },
-              "repeat": {
-                "type": "integer",
-                "description": "For re_occurring"
-              },
-              "interval": {
-                "type": "string",
-                "enum": [
-                  "daily",
-                  "weekly",
-                  "monthly",
-                  "yearly"
-                ],
-                "description": "For re_occurring"
-              },
-              "end": {
-                "type": "string",
-                "description": "End condition for re_occurring"
-              },
-              "send_date": {
-                "type": "string",
-                "format": "date-time"
-              },
-              "due_date": {
-                "type": "string",
-                "format": "date-time"
-              },
-              "payment_methods": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "description": "e.g. bank_transfer"
-                    },
-                    "value": {
-                      "type": "string",
-                      "description": "e.g. bank code"
-                    }
-                  }
-                }
-              },
-              "reminders": {
-                "type": "boolean"
-              },
-              "reminder_timing": {
-                "type": "object",
-                "properties": {
-                  "type": {
-                    "type": "string",
-                    "enum": [
-                      "on_due_date",
-                      "before_due_date",
-                      "after_due_date"
-                    ]
-                  },
-                  "days": {
-                    "type": "integer"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "InvoiceCharge": {
-        "type": "object",
-        "properties": {
-          "amount": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string",
-            "enum": [
-              "flat",
-              "percentage"
-            ]
-          },
-          "enabled": {
-            "type": "boolean"
-          }
-        }
-      },
-      "UpdateInvoiceStatusRequest": {
-        "type": "object",
-        "required": [
-          "status"
-        ],
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "pending",
-              "paid",
-              "cancelled"
-            ],
-            "description": "New invoice status"
           }
         }
       },
@@ -9164,12 +9081,12 @@
           },
           "customer_id": {
             "type": "string",
-            "example": "Hassan3330"
+            "example": "customer1042"
           },
           "customer_name": {
             "type": "string",
             "description": "The name the biller holds for the account.",
-            "example": "HASSANA SAIDU"
+            "example": "JANE DOE"
           },
           "amount": {
             "type": "number",
@@ -9321,7 +9238,8 @@
                     "bank_account",
                     "ussd",
                     "mobile_money",
-                    "crypto"
+                    "crypto",
+                    "foreign_bank_transfer"
                   ]
                 }
               }
@@ -9344,8 +9262,10 @@
             "type": "string",
             "enum": [
               "pending",
-              "success"
-            ]
+              "success",
+              "expired"
+            ],
+            "description": "`expired`: read more than 7 days after creation, never paid; only `id` and `status` are filled in."
           },
           "amount": {
             "type": "number"
@@ -9353,6 +9273,14 @@
           "currency": {
             "type": "string",
             "description": "Lowercase."
+          },
+          "pay_currency": {
+            "type": "string",
+            "description": "The currency the payer pays in, when it differs from `currency`."
+          },
+          "any_currency": {
+            "type": "boolean",
+            "description": "Each method collects in its own currency at a quoted amount."
           },
           "email": {
             "type": "string"
@@ -9410,7 +9338,8 @@
                     "bank_account",
                     "ussd",
                     "mobile_money",
-                    "crypto"
+                    "crypto",
+                    "foreign_bank_transfer"
                   ]
                 }
               }
@@ -9425,12 +9354,24 @@
             "type": "string",
             "description": "Set when status is success."
           },
+          "payment_method": {
+            "type": "string",
+            "description": "Set when status is success: the method the payer used."
+          },
+          "paid_amount": {
+            "type": "number",
+            "description": "Set when status is success: what the payer sent."
+          },
           "entity": {
             "type": "object"
           },
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "description": "When a checkout that holds stock (event tickets) stops holding it. Absent otherwise."
           }
         }
       },
@@ -9967,6 +9908,118 @@
           "expected_minutes",
           "as_of"
         ]
+      },
+      "PaymentLink": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The link's UID. Use it in every other link call."
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Left out when the payer sets the price."
+          },
+          "url": {
+            "type": "string",
+            "description": "A 17-character code, not an address. The payer's address is `https://pay.platnova.com?link_id={url}`."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "IN_ACTIVE",
+              "EXPIRED",
+              "PAID"
+            ],
+            "description": "`IN_ACTIVE`: turned off by you. `EXPIRED`: past `expires_at`. `PAID`: reached `payment.limit`."
+          },
+          "meta": {
+            "type": "object",
+            "description": "The link's settings as stored.",
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "customer": {
+                "type": "object",
+                "properties": {
+                  "can_set_price": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "payment": {
+                "type": "object",
+                "properties": {
+                  "limit": {
+                    "type": "integer"
+                  },
+                  "payment_methods": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PaymentLinkWithStats": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PaymentLink"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "total_revenue": {
+                "type": "number",
+                "description": "Sum of completed payments. Left out when 0."
+              },
+              "total_transactions": {
+                "type": "integer",
+                "description": "Completed payments. Left out when 0."
+              },
+              "total_users": {
+                "type": "integer",
+                "description": "Unique payers by email. Left out when 0."
+              },
+              "total_views": {
+                "type": "integer",
+                "description": "Views of the link. Left out when 0."
+              }
+            }
+          }
+        ]
       }
     },
     "securitySchemes": {
@@ -10116,7 +10169,7 @@
     },
     {
       "name": "Invoice",
-      "description": "Create and manage invoices"
+      "description": "View an invoice by its number"
     },
     {
       "name": "Bank",

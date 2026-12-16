@@ -3,15 +3,26 @@ title: "Creating Links"
 slug: "payment-links/creating-links"
 ---
 
-You create a payment link with `POST /v1/links`. The request needs a title, currency, and payment configuration (which methods are allowed). You can set a fixed amount, let the payer choose the amount, and optionally set an expiry.
+You create a payment link with `POST /v1/links`. The request needs a title, a currency and at least one payment method. You can set a fixed amount or let the payer choose it, set an end date, and limit how many payments the link takes.
 
 ## Required fields
 
-- **title** — Short label for the link (e.g. "Invoice #1001").
-- **currency** — Currency code (e.g. NGN, USD).
-- **payment** — Object with **payment_methods**: an array of `{ "id": "bank_transfer", "value": "058" }` (or other method + value, e.g. bank code). This defines how the payer can pay.
+- **title**: Short label for the link (e.g. "Invoice #1001").
+- **currency**: Currency code (e.g. NGN, USD).
+- **payment.payment_methods**: At least one `{ "id": "...", "value": "..." }` entry. See [Payment methods](#payment-methods) for what `value` means.
 
-If the payer is not allowed to set the amount, you must also send **amount** (number). If you set **customer.can_set_price** to `true`, the payer can choose the amount and **amount** can be omitted.
+If the payer is not allowed to set the amount, you must also send **amount** (number). If you set **customer.can_set_price** to `true`, the payer chooses the amount and any **amount** you send is ignored.
+
+## Payment methods
+
+The payment page offers every method that is live for the link's currency, whatever you list here. Your entries do not narrow that. What an entry does is say where that method's money lands:
+
+| `id` | `value` |
+|---|---|
+| `bank_transfer` | **Required.** The `id` of one of your business's own bank accounts, from [`GET /v1/virtual-accounts`](/api-reference/virtual-accounts/list) without `customer_id`. It is not a bank code. The account's wallet must be in the link's currency. |
+| `tag_transfer`, `crypto`, `card`, `ussd`, `opay`, `bank_account`, `mobile_money`, `apple_pay`, `google_pay`, `foreign_bank_transfer` | Optional. The `id` of one of your wallets in the link's currency, from [`GET /v1/wallets`](/api-reference/wallets/list). Leave it out to settle into your default wallet for that currency. |
+
+Any other method is refused with `400` ("... cannot be used on a payment link yet"). A `bank_transfer` value that is not one of your accounts is refused with `400` "the account selected for bank transfer no longer exists".
 
 ## Example request
 
@@ -24,45 +35,126 @@ curl -X POST https://api.platnova.com/v1/links \
     "description": "Payment for services",
     "amount": 50000,
     "currency": "NGN",
-    "expires_at": "2026-02-28T23:59:59Z",
+    "expires_at": "2027-06-30T23:59:59Z",
     "customer": {
       "can_set_price": false
     },
     "payment": {
       "limit": 1,
       "payment_methods": [
-        { "id": "bank_transfer", "value": "058" }
+        { "id": "bank_transfer", "value": "9b2f6a10-3c4d-4e5f-8a7b-1c2d3e4f5a6b" },
+        { "id": "card" }
       ]
     }
   }'
 ```
 
-- **description** — Optional text shown to the payer.
-- **expires_at** — Optional ISO 8601 datetime; after this the link won’t accept new payments.
-- **customer.can_set_price** — `false`: you must provide **amount**. `true`: payer can enter the amount; **amount** can be omitted.
-- **payment.limit** — Optional; max number of payments per link.
+- **description**: Optional text shown to the payer.
+- **expires_at**: Optional RFC 3339 date and time; after it the link takes no new payments and its status becomes `EXPIRED`.
+- **customer.can_set_price**: `false`: you must provide **amount** and the payer pays exactly that. `true`: the payer enters the amount.
+- **payment.limit**: Optional. The most payments the link takes; `0` or left out means no limit. When the limit is reached the link's status becomes `PAID`.
 
 ## Response
 
-The response includes the new link in **data**: **id**, **title**, **url** (the shareable URL), **amount**, **currency**, **status**, **expires_at**, **created_at**, **updated_at**. Share the **url** with the payer.
+The response **data** is the new link: **id** (the link's UID, used in every other link call), **title**, **description**, **amount** (left out when the payer sets the price), **url**, **status**, **meta** (currency, customer and payment settings as stored), **expires_at**, **created_at** and **updated_at**.
 
 ```json
 {
   "status": true,
   "data": {
-    "id": "lnk_43a2b75e5c59429e872a",
+    "id": "5c1e8f2a-7b3d-4a9e-b6c4-2d8f0a1e3b57",
     "title": "Invoice #1001",
-    "url": "/link/lnk_43a2b75e5c59429e872a",
+    "description": "Payment for services",
     "amount": 50000,
-    "currency": "NGN",
-    "status": 1,
-    "expires_at": "2026-02-28T23:59:59Z",
-    "created_at": "2026-01-30T12:00:00Z",
-    "updated_at": "2026-01-30T12:00:00Z"
+    "url": "aB3dE5fG7hJ9kL1mN",
+    "status": "ACTIVE",
+    "meta": {
+      "currency": "NGN",
+      "customer": { "can_set_price": false },
+      "payment": {
+        "limit": 1,
+        "payment_methods": [
+          { "id": "bank_transfer", "value": "9b2f6a10-3c4d-4e5f-8a7b-1c2d3e4f5a6b" },
+          { "id": "card", "value": "" }
+        ]
+      }
+    },
+    "expires_at": "2027-06-30T23:59:59Z",
+    "created_at": "2026-12-16T12:00:00Z",
+    "updated_at": "2026-12-16T12:00:00Z"
   },
   "error": [],
   "message": "operation was successful"
 }
 ```
 
-Build the full URL for the payer using your payment-host base URL + **data.url**. If you need stats (revenue, transaction count, views), use [Get payment link with stats](/payment-links/analytics). Full schema and errors are in the [Create payment link](/api-reference/links/create) API reference.
+Some fields are trimmed from this example.
+
+### The payer's address
+
+`url` is a short code, not an address. Send the payer to:
+
+```
+https://pay.platnova.com?link_id={url}
+```
+
+For the example above, that is `https://pay.platnova.com?link_id=aB3dE5fG7hJ9kL1mN`. Don't use the link `id` here: the payment page looks links up by `url`.
+
+### Statuses
+
+`status` is a string:
+
+| `status` | Meaning |
+|---|---|
+| `ACTIVE` | Takes payments. |
+| `IN_ACTIVE` | You turned it off. It takes no payments until you turn it on again. |
+| `EXPIRED` | Past its `expires_at`. Set a new end date to make it active again. |
+| `PAID` | It has taken as many payments as `payment.limit` allows. Final. |
+
+## See how payers can pay
+
+`GET /v1/links/options?currency=NGN` lists the methods the payment page offers on your links in that currency:
+
+```json
+{
+  "status": true,
+  "data": { "currency": "NGN", "methods": ["tag_transfer", "bank_transfer", "card", "ussd", "opay", "bank_account", "crypto"] },
+  "error": [],
+  "message": "operation was successful"
+}
+```
+
+The list depends on your business and what is live, so read it rather than copying this example. A currency none of your wallets can hold answers `422` with `data.code` `unsupported_currency`.
+
+## Change a link
+
+`PATCH /v1/links/{id}` changes only the fields you send:
+
+- **title**: 3 to 100 characters.
+- **description**: up to 500 characters; `""` or `null` clears it.
+- **expires_at**: an RFC 3339 date and time in the future; `null` removes the end date. Giving an `EXPIRED` link a future end date (or none) makes it `ACTIVE` again.
+
+`amount`, `currency`, `customer` and `payment` can't change once a link exists: make a new link instead. Sending them, or a field that breaks the rules above, answers `422` with the problems listed by field. A `PAID` link can't be changed (`409`, `data.code` `link_paid`). The response is the updated link.
+
+```bash
+curl -X PATCH https://api.platnova.com/v1/links/5c1e8f2a-7b3d-4a9e-b6c4-2d8f0a1e3b57 \
+  -H "X-API-KEY: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "expires_at": null }'
+```
+
+## Turn a link off or on
+
+`PATCH /v1/links/{id}/status` with `{ "status": "inactive" }` or `{ "status": "active" }`. Asking for the status the link already has is not an error. The response is the updated link.
+
+| HTTP | `data.code` | When |
+|---|---|---|
+| 409 | `link_paid` | The link has taken all its payments. |
+| 409 | `link_expired` | The link has ended. To turn it on, set a new `expires_at` first. |
+| 409 | `link_payment_in_progress` | Someone is paying the link right now, so it can't be turned off. Try again in a few minutes. |
+| 404 | `link_not_found` | No link with that `id` on your business. |
+| 422 | `invalid_link_status` | `status` is not `active` or `inactive`. |
+
+Creating, changing and turning links on or off need your business to be active and payment links to be enabled for it.
+
+If you need stats (revenue, transaction count, views) or the payments a link has taken, see [Link analytics](/payment-links/analytics). Full schemas are in the [Create payment link](/api-reference/links/create) API reference.
