@@ -26,6 +26,7 @@ You do not need to withdraw first. A card cannot be withdrawn below USD 1.00, bu
 | `card_not_issued` | 409 | The card was never issued (still being created, or its KYC failed), so there is nothing to terminate. A card that fails KYC is cancelled and refunded automatically. |
 | `card_movement_pending` | 409 | A funding or withdrawal on the card is still processing. Try again once it has settled. |
 | `card_frozen_by_platnova` | 403 | Platnova froze this card. Contact support. |
+| `card_freeze_changed` | 409 | The card is part way through being unfrozen. Try again in a moment. |
 | `card_cannot_be_terminated` | 409 | This card can't be terminated through the API. Contact support. |
 
 Terminating a card that is already terminated returns `200` with `already_terminated: true`, so the call is safe to retry.

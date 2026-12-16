@@ -3,17 +3,17 @@ title: "Quickstart"
 slug: "card/quickstart"
 ---
 
-Get started with virtual cards in just a few minutes. This guide will walk you through creating your first card, funding it, and making a purchase.
+Get started with virtual cards in just a few minutes. This guide walks you through creating a customer who can hold a card, creating the card, waiting for it to be issued, and funding it.
 
 ## Prerequisites
 
 - A Platnova account ([sign up here](https://business.platnova.com))
 - An API key (see [Authentication](/authentication))
-- A customer created in your system
+- A webhook endpoint (see [Webhooks](/webhooks/overview)). Cards are issued, funded and withdrawn asynchronously, and webhooks tell you the outcome.
 
 ## Step 1: Create a Customer
 
-Before creating a card, you need to have a customer in your system:
+A card is issued on the customer's identity, so the customer needs an ID document a card can be issued on: a NIN, BVN, passport, driver's licence or voter's card. See [ID needed for a card](/card/overview#id-needed-for-a-card).
 
 ```bash
 curl -X POST https://api.platnova.com/v1/customers \
@@ -25,76 +25,106 @@ curl -X POST https://api.platnova.com/v1/customers \
     "email": "john.doe@example.com",
     "phone": "+1234567890",
     "date_of_birth": "1990-05-15",
-    "country_code": "US"
+    "country_code": "US",
+    "documents": [
+      {
+        "id_type": "passport",
+        "id_number": "A12345678",
+        "front_doc": "BASE64_IMAGE_OF_THE_FRONT"
+      }
+    ]
   }'
 ```
 
 ## Step 2: Create a Card
 
-Choose a card type from [`GET /v1/cards/types`](/api-reference/cards/types) and send its `id` as `card_type`, or send `brand` as before (see [Card types](/card/overview#card-types)). Create a virtual card for your customer:
+Choose a card type from [`GET /v1/cards/types`](/api-reference/cards/types) and send its `id` as `card_type`, or send `brand` as before (see [Card types](/card/overview#card-types)). `currency` is the currency of the wallet that pays; the card itself is a USD card. `amount` is optional: a whole number in `currency`. Leave it out and the type's minimum is loaded. The creation fee is charged on top.
 
 ```bash
 curl -X POST https://api.platnova.com/v1/cards/create \
   -H "X-API-KEY: YOUR_API_KEY" \
   -H "Content-Type: application/json" \
+  -H "Idempotency-Key: create-card-cust-10293-1" \
   -d '{
     "customer_id": "customer_id_from_step_1",
-    "currency": "USD",
-    "brand": "mastercard",
-    "wallet_id": "defaults_to_currency_funding_wallet",
-    "amount": "100.00" // optional
+    "currency": "usd",
+    "card_type": "visa-global",
+    "amount": 10
   }'
 ```
 
-A customer can hold up to `max_active` active virtual cards (3 unless your business has its own limit). Past it, the answer is `409` `card_limit_reached` and nothing is charged.
+`wallet_id` is optional. Leave it out to pay from your default wallet in `currency`, or send the id of one of your wallets in that currency.
 
-## Step 3: Fund the Card
+Send an `Idempotency-Key` with every create, deposit and withdrawal. If the request times out, retry it with the same key: the card is never created, or funded, twice.
 
-Add funds to your card from your wallet:
+A customer can hold up to `max_active` active virtual cards (3 unless your business has its own limit), and get one card of the same type or network every 30 days. See [Limits on new cards](/card/overview#limits-on-new-cards).
+
+The answer comes back at once, but the card is still being issued:
+
+```json
+{
+  "status": true,
+  "data": {
+    "customer": {
+      "id": "43a2b75e-5c59-429e-872a-2a54c7b17e34",
+      "first_name": "John",
+      "last_name": "Doe",
+      "email": "john.doe@example.com"
+    },
+    "card_id": "18ee492a-617c-4878-958a-2ee08dc20ff4",
+    "card_status": "processing",
+    "card_brand": "visa",
+    "card_currency": "usd",
+    "amount_debited": 10,
+    "card_type": "visa-global",
+    "provider": "miden"
+  },
+  "error": [],
+  "message": "operation was successful"
+}
+```
+
+## Step 3: Wait for the Card
+
+Keep the `card_id`. Until the card is issued, Get Card and List Cards don't return it (`400` `card not found`). You then receive one of these webhooks:
+
+- `card.created`: the card is issued and `active`. Carry on.
+- `card.kyc_failed` or `card.cancelled`: the card was not issued, and what you paid is refunded to your wallet. `reason` says what to fix. See [Webhooks](/webhooks/overview).
+
+## Step 4: Fund the Card
+
+Add funds from one of your wallets. `currency`, `amount` (a number, not a string) and `wallet_id` are all required.
 
 ```bash
 curl -X POST https://api.platnova.com/v1/cards/{card_id}/deposit \
   -H "X-API-KEY: YOUR_API_KEY" \
   -H "Content-Type: application/json" \
+  -H "Idempotency-Key: fund-card-18ee492a-1" \
   -d '{
-    "amount": "500.00"
+    "currency": "usd",
+    "amount": 25,
+    "wallet_id": "YOUR_WALLET_ID"
   }'
 ```
 
-## Step 4: View Card Details
+The answer has `transaction_status` `processing`. The card is funded when `card.funded` arrives. See [Funding & Withdrawals](/card/funding).
 
-Retrieve card information including card number and CVV:
+## Step 5: View Card Details
+
+Retrieve the full card number and CVV:
 
 ```bash
 curl -X GET https://api.platnova.com/v1/cards/{card_id}/reveal \
   -H "X-API-KEY: YOUR_API_KEY"
 ```
 
-## Step 5: Monitor Card Activity
+## Step 6: Monitor Card Activity
 
 View all transactions and events for your card:
 
 ```bash
 curl -X GET https://api.platnova.com/v1/cards/{card_id}/events \
   -H "X-API-KEY: YOUR_API_KEY"
-```
-
-## Example Response
-
-```json
-{
-  "status": true,
-  "data": {
-    "id": "card_123",
-    "customer_id": "customer_456",
-    "currency": "USD",
-    "balance": "500.00",
-    "status": "active",
-    "brand": "mastercard",
-    "created_at": "2025-01-30T10:00:00Z"
-  },
-  "message": "Card created successfully"
-}
 ```
 
 ## Next Steps

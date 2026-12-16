@@ -2327,7 +2327,7 @@
     "/v1/cards/create": {
       "post": {
         "summary": "Create card",
-        "description": "Create a virtual card for a customer with optional initial funding.\n\nChoose the card with `card_type` (an `id` from [List card types](/api-reference/cards/types)) or, as before, with `brand`. Leaving `card_type` out keeps today's behaviour.\n\nA customer holds at most `max_active` active virtual cards (3 unless your business has its own limit; `GET /v1/cards/types` returns it). A card counts until it is terminated. Both refusals below happen before anything is charged.",
+        "description": "Create a virtual card for a customer. The card is USD; `currency` names the wallet that pays for it.\n\nCreating a card is asynchronous. The answer has `card_status` `processing` and the new `card_id`. The card can't be read with Get card or List cards until it is issued. Wait for the `card.created` webhook; a card that is not issued sends `card.kyc_failed` or `card.cancelled` instead, and the money is refunded.\n\nChoose the card with `card_type` (an `id` from [List card types](/api-reference/cards/types)) or, as before, with `brand`. Leaving `card_type` out keeps today's behaviour.\n\nThe customer must be active and have an ID document a card can be issued on: a NIN, BVN, passport, driver's licence or voter's card. A NIN also needs the customer's date of birth, and a passport, driver's licence or voter's card needs an image of its front (`front_doc`).\n\nYour wallet is debited `amount` (or the type's minimum, `fee.min_amount` in List card types, when you leave it out) plus the creation fee. A customer holds at most `max_active` active virtual cards (3 unless your business has its own limit; `GET /v1/cards/types` returns it), and one card of the same type or network (for example one Visa card) every 30 days; a terminated card doesn't count. Every refusal below happens before anything is charged.\n\nSend an `Idempotency-Key`, so a retry can't create (and charge for) a second card.",
         "operationId": "createCard",
         "tags": [
           "Card"
@@ -2430,16 +2430,19 @@
                           "type": "string"
                         },
                         "card_status": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "Always `processing`: the card is being issued. Wait for the `card.created` webhook."
                         },
                         "card_brand": {
                           "type": "string"
                         },
                         "card_currency": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "The card's currency: `usd`."
                         },
                         "amount_debited": {
-                          "type": "number"
+                          "type": "number",
+                          "description": "The amount loaded on the card, in the paying wallet's currency. The creation fee is taken on top."
                         },
                         "card_type": {
                           "type": "string",
@@ -2471,10 +2474,11 @@
                     },
                     "card_id": "18ee492a-617c-4878-958a-2ee08dc20ff4",
                     "card_status": "processing",
-                    "card_brand": "mastercard",
-                    "card_currency": "ngn",
-                    "card_type": "mastercard",
-                    "provider": "hostcap"
+                    "card_brand": "visa",
+                    "card_currency": "usd",
+                    "card_type": "visa-global",
+                    "provider": "miden",
+                    "amount_debited": 10
                   },
                   "error": [],
                   "message": "operation was successful"
@@ -2545,7 +2549,7 @@
                 "example": "91"
               }
             },
-            "description": "400 - Card limit",
+            "description": "400 - Refused, nothing charged: for example a second card of the same type or network within 30 days, a `brand` no card type has, a `wallet_id` that isn't yours or is in another currency, an amount outside the limits, insufficient funds, or a customer whose ID details are incomplete for a card",
             "content": {
               "application/json": {
                 "schema": {
@@ -2570,35 +2574,103 @@
                   "status": false,
                   "data": {},
                   "error": [],
-                  "message": "only 1 mastercard card allowed in a month"
+                  "message": "only 1 visa card allowed in a month"
                 }
               }
             }
           },
           "409": {
-            "description": "`card_limit_reached`: the customer already holds the most active virtual cards allowed (`data.max_active`). Nothing was charged",
+            "description": "`card_limit_reached`: the customer already holds the most active virtual cards allowed (`data.max_active`). `customer_documents_processing`: the customer's documents are still being saved; retry the same request, with the same `Idempotency-Key`, after `Retry-After` seconds. Nothing was charged",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 },
-                "example": {
-                  "status": false,
-                  "data": {
-                    "code": "card_limit_reached",
-                    "max_active": 3,
-                    "next_step": "Close a virtual card that is no longer used, then create a new one."
+                "examples": {
+                  "card_limit_reached": {
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "card_limit_reached",
+                        "max_active": 3,
+                        "next_step": "Close a virtual card that is no longer used, then create a new one."
+                      },
+                      "error": [
+                        "card_limit_reached"
+                      ],
+                      "message": "This customer already has 3 active virtual cards, the most allowed. Nothing was charged."
+                    }
                   },
-                  "error": [
-                    "card_limit_reached"
-                  ],
-                  "message": "This customer already has 3 active virtual cards, the most allowed. Nothing was charged."
+                  "customer_documents_processing": {
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "customer_documents_processing"
+                      },
+                      "error": [
+                        "customer_documents_processing"
+                      ],
+                      "message": "This customer's documents are still being saved. Nothing was charged. Try again in a few seconds with the same request."
+                    }
+                  }
                 }
               }
             }
           },
           "422": {
-            "description": "`card_type_unavailable`: the card type isn't listed for your customers, is switched off, or can't be issued right now. Nothing was charged",
+            "description": "Nothing was charged. `card_type_unavailable`: the card type isn't listed for your customers, is switched off, or can't be issued right now. `issuer_paused`: the card's issuer isn't taking new cards; choose another type, or try again later. `customer_documents_failed`: the customer's documents couldn't be saved; send them again with Update customer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "card_type_unavailable": {
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "card_type_unavailable",
+                        "card_type": "visa-global",
+                        "next_step": "Choose another card."
+                      },
+                      "error": [
+                        "card_type_unavailable"
+                      ],
+                      "message": "This card isn't available right now. Nothing was charged."
+                    }
+                  },
+                  "issuer_paused": {
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "issuer_paused",
+                        "card_type": "mastercard",
+                        "next_step": "Choose another card, or try again later."
+                      },
+                      "error": [
+                        "issuer_paused"
+                      ],
+                      "message": "This card can't be created right now. Nothing was charged."
+                    }
+                  },
+                  "customer_documents_failed": {
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "customer_documents_failed"
+                      },
+                      "error": [
+                        "customer_documents_failed"
+                      ],
+                      "message": "We couldn't save this customer's documents. Send them again with PATCH /v1/customers/:id, then create the card."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`customer_not_active`: the customer is not active. Nothing was charged",
             "content": {
               "application/json": {
                 "schema": {
@@ -2607,14 +2679,12 @@
                 "example": {
                   "status": false,
                   "data": {
-                    "code": "card_type_unavailable",
-                    "card_type": "visa-global",
-                    "next_step": "Choose another card."
+                    "code": "customer_not_active"
                   },
                   "error": [
-                    "card_type_unavailable"
+                    "customer_not_active"
                   ],
-                  "message": "This card isn't available right now. Nothing was charged."
+                  "message": "This customer is not active, so their card can't be created or funded. You can still withdraw from it or terminate it."
                 }
               }
             }
@@ -2650,13 +2720,18 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ]
       }
     },
     "/v1/cards": {
       "get": {
         "summary": "List cards",
-        "description": "Retrieve a list of cards, optionally filtered by customer.",
+        "description": "Retrieve a customer's cards. Send `customer_id` (or `customer_reference`): without it the answer is your business's own team cards, not your customers'. Cards still being issued aren't listed.",
         "operationId": "listCards",
         "tags": [
           "Card"
@@ -2697,134 +2772,7 @@
                     "data": {
                       "type": "array",
                       "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "amount": {
-                            "type": "string"
-                          },
-                          "created_at": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "events": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "event_id": {
-                                  "type": "string"
-                                },
-                                "amount": {
-                                  "type": "string"
-                                },
-                                "merchant_name": {
-                                  "type": "string"
-                                },
-                                "created_at": {
-                                  "type": "string",
-                                  "format": "date-time"
-                                },
-                                "description": {
-                                  "type": "string"
-                                },
-                                "type": {
-                                  "type": "string"
-                                },
-                                "currency": {
-                                  "type": "string"
-                                },
-                                "status": {
-                                  "type": "string"
-                                },
-                                "meta": {
-                                  "type": "object"
-                                }
-                              }
-                            }
-                          },
-                          "currency": {
-                            "type": "string"
-                          },
-                          "info": {
-                            "type": "object",
-                            "properties": {
-                              "provider_id": {
-                                "type": "string"
-                              },
-                              "provider": {
-                                "type": "integer"
-                              },
-                              "pan": {
-                                "type": "string"
-                              },
-                              "masked_pan": {
-                                "type": "string"
-                              },
-                              "last4": {
-                                "type": "string"
-                              },
-                              "city": {
-                                "type": "string"
-                              },
-                              "state": {
-                                "type": "string"
-                              },
-                              "address": {
-                                "type": "string"
-                              },
-                              "zip_code": {
-                                "type": "string"
-                              },
-                              "cvv": {
-                                "type": "string"
-                              },
-                              "expiry_month": {
-                                "type": "string"
-                              },
-                              "expiry_year": {
-                                "type": "string"
-                              },
-                              "brand": {
-                                "type": "string"
-                              },
-                              "type": {
-                                "type": "string"
-                              },
-                              "name_on_card": {
-                                "type": "string"
-                              },
-                              "colors": {
-                                "nullable": true
-                              },
-                              "label": {
-                                "type": "string"
-                              },
-                              "control": {
-                                "type": "object",
-                                "properties": {
-                                  "limits": {
-                                    "nullable": true
-                                  },
-                                  "channels": {
-                                    "nullable": true
-                                  }
-                                }
-                              }
-                            }
-                          },
-                          "status": {
-                            "type": "string"
-                          },
-                          "notes": {
-                            "type": "string"
-                          },
-                          "title": {
-                            "type": "string"
-                          }
-                        }
+                        "$ref": "#/components/schemas/CustomerCard"
                       }
                     },
                     "error": {
@@ -2841,36 +2789,19 @@
                   "data": [
                     {
                       "id": "18ee492a-617c-4878-958a-2ee08dc20ff4",
-                      "amount": "4",
+                      "amount": "19.04",
                       "created_at": "2025-07-22T14:23:40.634516+01:00",
-                      "events": [
-                        {
-                          "event_id": "UTR_zPV3SCUoo66yeH4syVxLdac7CqAvff",
-                          "amount": "4",
-                          "merchant_name": "Platnova",
-                          "created_at": "2025-07-22T13:29:03.940373Z",
-                          "description": "Platnova | Card creati...",
-                          "type": "create_card",
-                          "currency": "ngn",
-                          "status": "success",
-                          "meta": {}
-                        }
-                      ],
-                      "currency": "ngn",
+                      "currency": "usd",
                       "info": {
-                        "provider_id": "1234567890",
-                        "provider": 4,
-                        "pan": "",
                         "masked_pan": "489928******2417",
                         "last4": "2417",
                         "city": "New York",
                         "state": "NY",
                         "address": "123 Main St",
                         "zip_code": "10001",
-                        "cvv": "",
                         "expiry_month": "01",
-                        "expiry_year": "2026",
-                        "brand": "mastercard",
+                        "expiry_year": "2028",
+                        "brand": "visa",
                         "type": "virtual",
                         "name_on_card": "John Doe",
                         "colors": null,
@@ -2878,11 +2809,20 @@
                         "control": {
                           "limits": null,
                           "channels": null
-                        }
+                        },
+                        "wallet_id": "",
+                        "balance_liens": null,
+                        "is_corporate_card": false,
+                        "card_type": "visa-global"
                       },
                       "status": "active",
-                      "notes": "We now charge $0.30 fee for declined transactions due to insufficient funds. The affected card may be terminated if the balance isn't sufficient to cover the charge after one failed attempt.",
-                      "title": "General"
+                      "notes": "",
+                      "title": "General",
+                      "capabilities": {
+                        "international": true,
+                        "terminate": true,
+                        "reveal": true
+                      }
                     }
                   ],
                   "error": [],
@@ -2984,7 +2924,7 @@
       ],
       "post": {
         "summary": "Deposit to card",
-        "description": "Add funds to a card from your wallet.",
+        "description": "Add funds to a card from one of your wallets. The answer has `transaction_status` `processing`: the card is funded when the `card.funded` webhook arrives. If the funding fails, `card.funding.failed` follows and the money is back in your wallet.\n\n`amount` is in `currency`; the wallet is debited the equivalent in its own currency, plus the funding fee. A frozen or terminated card, or a card whose customer isn't active, can't be funded. Your customer card funding limits apply (`card_amount_below_minimum`, `card_amount_above_maximum`, `card_daily_limit_exceeded`).\n\nSend an `Idempotency-Key`, so a retry can't fund the card twice.",
         "operationId": "depositCard",
         "tags": [
           "Card"
@@ -3121,8 +3061,8 @@
                     "card_id": "18ee492a-617c-4878-958a-2ee08dc20ff4",
                     "transaction_reference": "UTR_7HeRoy4CRl6hcOOqAzwAeo0WLLMMbt",
                     "transaction_status": "processing",
-                    "currency": "ngn",
-                    "amount": "1000"
+                    "currency": "usd",
+                    "amount": "25"
                   },
                   "error": [],
                   "message": "operation was successful"
@@ -3232,11 +3172,18 @@
                 "$ref": "#/components/schemas/CardDepositRequest"
               },
               "example": {
-                "amount": "1000"
+                "currency": "usd",
+                "amount": 25,
+                "wallet_id": "43a2b75e-5c59-429e-872a-2a54c7b17e37"
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ]
       }
     },
     "/v1/cards/{card_id}/withdraw": {
@@ -3254,7 +3201,7 @@
       ],
       "post": {
         "summary": "Withdraw from card",
-        "description": "Withdraw funds from a card back to your wallet.",
+        "description": "Take funds off a card. The money is credited to your business as a settlement in the card's currency. The answer has `transaction_status` `processing`; the `card.withdrawal` webhook follows when it is done.\n\n- `currency` must be the card's currency (`usd`).\n- A withdrawal fee is taken from the card on top of `amount`; `amount_deducted_from_card` is the two together.\n- The card must keep at least USD 1.00. To take everything, [terminate](/api-reference/cards/terminate) the card instead.\n- Only one withdrawal can be in progress on a card at a time.\n- Your customer card withdrawal limits apply.\n\nSend an `Idempotency-Key`, so a retry can't withdraw twice.",
         "operationId": "withdrawCard",
         "tags": [
           "Card"
@@ -3367,6 +3314,14 @@
                         },
                         "amount": {
                           "type": "string"
+                        },
+                        "fee": {
+                          "type": "string",
+                          "description": "The withdrawal fee, taken from the card with `amount`."
+                        },
+                        "amount_deducted_from_card": {
+                          "type": "string",
+                          "description": "`amount` plus `fee`, in the card's currency."
                         }
                       }
                     },
@@ -3391,8 +3346,10 @@
                     "card_id": "18ee492a-617c-4878-958a-2ee08dc20ff4",
                     "transaction_reference": "UTR_3jtbBJC7lPJmYfcJXEWfaN2Sk1t57T",
                     "transaction_status": "processing",
-                    "currency": "ngn",
-                    "amount": "500"
+                    "currency": "usd",
+                    "amount": "15",
+                    "fee": "0.5",
+                    "amount_deducted_from_card": "15.5"
                   },
                   "error": [],
                   "message": "operation was successful"
@@ -3502,12 +3459,17 @@
                 "$ref": "#/components/schemas/CardWithdrawRequest"
               },
               "example": {
-                "currency": "ngn",
-                "amount": 200
+                "currency": "usd",
+                "amount": 15
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ]
       }
     },
     "/v1/cards/{card_id}/freeze": {
@@ -3519,13 +3481,14 @@
           "description": "unique id of the customers card",
           "example": "18ee492a-617c-4878-958a-2ee08dc20ff4",
           "schema": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           }
         }
       ],
       "put": {
         "summary": "Freeze card",
-        "description": "Temporarily disable a card so it cannot be used for purchases.",
+        "description": "Temporarily disable a card so it cannot be used for purchases. Its `status` becomes `inactive`, and the `card.frozen` webhook follows. Freezing a card that is already frozen succeeds and changes nothing.",
         "operationId": "freezeCard",
         "tags": [
           "Card"
@@ -3624,6 +3587,26 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "`card_not_active`: only an active card can be frozen (the card is terminated or not issued yet)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "status": false,
+                  "data": {
+                    "code": "card_not_active"
+                  },
+                  "error": [
+                    "card_not_active"
+                  ],
+                  "message": "only an active card can be frozen"
+                }
+              }
+            }
           }
         }
       }
@@ -3636,13 +3619,14 @@
           "required": true,
           "example": "18ee492a-617c-4878-958a-2ee08dc20ff4",
           "schema": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           }
         }
       ],
       "put": {
         "summary": "Unfreeze card",
-        "description": "Restore a frozen card so it can be used again.",
+        "description": "Restore a frozen card so it can be used again. Its `status` becomes `active`, and the `card.unfrozen` webhook follows. Unfreezing an active card succeeds and changes nothing. A card Platnova froze can't be unfrozen here.",
         "operationId": "unfreezeCard",
         "tags": [
           "Card"
@@ -3741,6 +3725,90 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "403 - The card was frozen by someone else, or your business can't unfreeze cards now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "card_frozen_by_platnova": {
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "card_frozen_by_platnova"
+                      },
+                      "error": [
+                        "card_frozen_by_platnova"
+                      ],
+                      "message": "this card was frozen by Platnova and can't be unfrozen here. Please contact support"
+                    }
+                  },
+                  "card_frozen_by_limit": {
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "card_frozen_by_limit"
+                      },
+                      "error": [
+                        "card_frozen_by_limit"
+                      ],
+                      "message": "this card was frozen by its spending limits. Ask an owner or admin of the business to unfreeze it or change its limits"
+                    }
+                  },
+                  "business_suspended": {
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "business_suspended"
+                      },
+                      "error": [
+                        "business_suspended"
+                      ],
+                      "message": "cards can't be unfrozen while your business is locked or restricted. Please contact support"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409 - `card_not_frozen`: the card is terminated or not issued. `card_freeze_changed`: the card's freeze changed while it was being unfrozen; it is still frozen, try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "card_not_frozen": {
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "card_not_frozen"
+                      },
+                      "error": [
+                        "card_not_frozen"
+                      ],
+                      "message": "this card is not frozen"
+                    }
+                  },
+                  "card_freeze_changed": {
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "card_freeze_changed"
+                      },
+                      "error": [
+                        "card_freeze_changed"
+                      ],
+                      "message": "this card's status changed while it was being unfrozen; it is still frozen. Please try again"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -3753,13 +3821,14 @@
           "required": true,
           "example": "18ee492a-617c-4878-958a-2ee08dc20ff4",
           "schema": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           }
         }
       ],
       "get": {
         "summary": "Get card",
-        "description": "Retrieve a specific card by ID including balance and status.",
+        "description": "Retrieve one card by its id, with its balance (`amount`) and `status`. A card still being issued isn't returned: the answer is `400` `card not found` until the `card.created` webhook.",
         "operationId": "getCard",
         "tags": [
           "Card"
@@ -3821,101 +3890,7 @@
                       "type": "boolean"
                     },
                     "data": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "amount": {
-                          "type": "string"
-                        },
-                        "created_at": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "currency": {
-                          "type": "string"
-                        },
-                        "info": {
-                          "type": "object",
-                          "properties": {
-                            "provider_id": {
-                              "type": "string"
-                            },
-                            "provider": {
-                              "type": "integer"
-                            },
-                            "pan": {
-                              "type": "string"
-                            },
-                            "masked_pan": {
-                              "type": "string"
-                            },
-                            "last4": {
-                              "type": "string"
-                            },
-                            "city": {
-                              "type": "string"
-                            },
-                            "state": {
-                              "type": "string"
-                            },
-                            "address": {
-                              "type": "string"
-                            },
-                            "zip_code": {
-                              "type": "string"
-                            },
-                            "cvv": {
-                              "type": "string"
-                            },
-                            "expiry_month": {
-                              "type": "string"
-                            },
-                            "expiry_year": {
-                              "type": "string"
-                            },
-                            "brand": {
-                              "type": "string"
-                            },
-                            "type": {
-                              "type": "string"
-                            },
-                            "name_on_card": {
-                              "type": "string"
-                            },
-                            "colors": {
-                              "nullable": true
-                            },
-                            "label": {
-                              "type": "string"
-                            },
-                            "control": {
-                              "type": "object",
-                              "properties": {
-                                "limits": {
-                                  "nullable": true
-                                },
-                                "channels": {
-                                  "nullable": true
-                                }
-                              }
-                            },
-                            "account_provider_id": {
-                              "type": "string"
-                            }
-                          }
-                        },
-                        "status": {
-                          "type": "string"
-                        },
-                        "notes": {
-                          "type": "string"
-                        },
-                        "title": {
-                          "type": "string"
-                        }
-                      }
+                      "$ref": "#/components/schemas/CustomerCard"
                     },
                     "error": {
                       "type": "array",
@@ -3930,23 +3905,19 @@
                   "status": true,
                   "data": {
                     "id": "18ee492a-617c-4878-958a-2ee08dc20ff4",
-                    "amount": "1904",
+                    "amount": "19.04",
                     "created_at": "2025-07-22T14:23:40.634516+01:00",
-                    "currency": "ngn",
+                    "currency": "usd",
                     "info": {
-                      "provider_id": "1234567890",
-                      "provider": 4,
-                      "pan": "",
                       "masked_pan": "489928******2417",
                       "last4": "2417",
                       "city": "New York",
                       "state": "NY",
                       "address": "123 Main St",
                       "zip_code": "10001",
-                      "cvv": "",
                       "expiry_month": "01",
-                      "expiry_year": "2026",
-                      "brand": "mastercard",
+                      "expiry_year": "2028",
+                      "brand": "visa",
                       "type": "virtual",
                       "name_on_card": "John Doe",
                       "colors": null,
@@ -3955,11 +3926,19 @@
                         "limits": null,
                         "channels": null
                       },
-                      "account_provider_id": ""
+                      "wallet_id": "",
+                      "balance_liens": null,
+                      "is_corporate_card": false,
+                      "card_type": "visa-global"
                     },
                     "status": "active",
                     "notes": "",
-                    "title": "General"
+                    "title": "General",
+                    "capabilities": {
+                      "international": true,
+                      "terminate": true,
+                      "reveal": true
+                    }
                   },
                   "error": [],
                   "message": "operation was successful"
@@ -4054,7 +4033,8 @@
           "description": "unique id of a card",
           "example": "18ee492a-617c-4878-958a-2ee08dc20ff4",
           "schema": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           }
         }
       ],
@@ -4345,7 +4325,8 @@
           "description": "unique id of a card",
           "example": "18ee492a-617c-4878-958a-2ee08dc20ff6",
           "schema": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           }
         }
       ],
@@ -7208,7 +7189,8 @@
           "description": "unique id of the customers card",
           "example": "18ee492a-617c-4878-958a-2ee08dc20ff4",
           "schema": {
-            "type": "integer"
+            "type": "string",
+            "format": "uuid"
           }
         }
       ],
@@ -7301,7 +7283,7 @@
                         },
                         "status": {
                           "type": "string",
-                          "description": "Always `cancelled`."
+                          "description": "Always `canceled` (one \"l\")."
                         },
                         "already_terminated": {
                           "type": "boolean",
@@ -7338,7 +7320,7 @@
                   "status": true,
                   "data": {
                     "card_id": "8c69ef84-891e-4a50-b03d-8e42d0733e8d",
-                    "status": "cancelled",
+                    "status": "canceled",
                     "already_terminated": false,
                     "currency": "usd",
                     "balance": 0.58,
@@ -7423,6 +7405,18 @@
                         "card_cannot_be_terminated"
                       ],
                       "message": "this card can't be terminated through the API. Please contact support"
+                    }
+                  },
+                  "card_freeze_changed": {
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "card_freeze_changed"
+                      },
+                      "error": [
+                        "card_freeze_changed"
+                      ],
+                      "message": "this card's status changed while it was being unfrozen; it is still frozen. Please try again"
                     }
                   }
                 }
@@ -9167,7 +9161,8 @@
       "CreateCardRequest": {
         "type": "object",
         "required": [
-          "customer_id"
+          "customer_id",
+          "currency"
         ],
         "properties": {
           "customer_id": {
@@ -9176,19 +9171,19 @@
           },
           "currency": {
             "type": "string",
-            "description": "Card currency"
+            "description": "The currency of the wallet that pays for the card, for example `usd` or `ngn`. `amount` is in this currency. The card itself is a USD card."
           },
           "brand": {
             "type": "string",
-            "description": "Card brand (e.g. `mastercard`), as before. Ignored when you send `card_type`. Send `card_type` or `brand`."
+            "description": "As before: the `id` of a card type (e.g. `mastercard`), not a card network. A `brand` no card type has is refused. Ignored when you send `card_type`. Send `card_type` or `brand`."
           },
           "amount": {
             "type": "integer",
-            "description": "Initial funding amount"
+            "description": "Optional. The amount to load on the card, a whole number in `currency`. Left out, the type's minimum is loaded (`fee.min_amount` in List card types). The creation fee is charged on top."
           },
           "wallet_id": {
             "type": "string",
-            "description": "Wallet ID to fund from"
+            "description": "Optional. The id of your wallet to pay from; it must be in `currency`. Left out, your default `currency` wallet pays."
           },
           "card_type": {
             "type": "string",
@@ -9199,23 +9194,40 @@
       },
       "CardDepositRequest": {
         "type": "object",
+        "required": [
+          "currency",
+          "amount",
+          "wallet_id"
+        ],
         "properties": {
-          "amount": {
+          "currency": {
             "type": "string",
-            "description": "Amount to deposit"
+            "description": "The currency `amount` is in, normally the card's (`usd`)."
+          },
+          "amount": {
+            "type": "number",
+            "description": "The amount to add, as a number (not a string). Must be more than 0."
+          },
+          "wallet_id": {
+            "type": "string",
+            "description": "The id of your wallet to pay from."
           }
         }
       },
       "CardWithdrawRequest": {
         "type": "object",
+        "required": [
+          "currency",
+          "amount"
+        ],
         "properties": {
           "currency": {
             "type": "string",
-            "description": "Currency"
+            "description": "The card's currency (`usd`). Any other currency is refused."
           },
           "amount": {
-            "type": "integer",
-            "description": "Amount to withdraw"
+            "type": "number",
+            "description": "The amount to withdraw, as a number. Must be more than 0. The fee is taken on top."
           }
         }
       },
@@ -10448,6 +10460,162 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "CustomerCard": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The card id."
+          },
+          "amount": {
+            "type": "string",
+            "description": "The card's balance."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "currency": {
+            "type": "string",
+            "description": "The card's currency."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "inactive",
+              "canceled",
+              "pending_kyc",
+              "kyc_failed"
+            ],
+            "description": "`active`; `inactive` (frozen); `canceled` (terminated; spelled with one \"l\"); `pending_kyc` (the issuer is still checking the cardholder); `kyc_failed`. A card still being issued (`processing`) isn't returned."
+          },
+          "title": {
+            "type": "string",
+            "description": "`Frozen` for a frozen card, `Terminated` for a terminated one, otherwise the card's label."
+          },
+          "notes": {
+            "type": "string",
+            "description": "Always empty."
+          },
+          "capabilities": {
+            "type": "object",
+            "properties": {
+              "international": {
+                "type": "boolean",
+                "description": "The card pays merchants abroad."
+              },
+              "terminate": {
+                "type": "boolean",
+                "description": "The card can be terminated."
+              },
+              "reveal": {
+                "type": "boolean",
+                "description": "The full number and CVV can be revealed."
+              }
+            }
+          },
+          "info": {
+            "type": "object",
+            "description": "The card's details. The full number and CVV are never here; use Reveal card.",
+            "properties": {
+              "masked_pan": {
+                "type": "string"
+              },
+              "last4": {
+                "type": "string"
+              },
+              "expiry_month": {
+                "type": "string"
+              },
+              "expiry_year": {
+                "type": "string"
+              },
+              "name_on_card": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string",
+                "description": "Billing address."
+              },
+              "city": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "zip_code": {
+                "type": "string"
+              },
+              "brand": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "description": "`virtual`."
+              },
+              "card_type": {
+                "type": "string",
+                "description": "The card type the card was made from. Absent on cards made before card types."
+              },
+              "label": {
+                "type": "string"
+              },
+              "colors": {
+                "type": "array",
+                "nullable": true,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "control": {
+                "type": "object",
+                "properties": {
+                  "limits": {
+                    "type": "array",
+                    "nullable": true,
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "channels": {
+                    "type": "object",
+                    "nullable": true
+                  }
+                }
+              },
+              "wallet_id": {
+                "type": "string"
+              },
+              "balance_liens": {
+                "type": "array",
+                "nullable": true,
+                "description": "Authorisations still held on the card.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "merchant_name": {
+                      "type": "string"
+                    },
+                    "merchant_mcc": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "number"
+                    },
+                    "creation_date": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "is_corporate_card": {
+                "type": "boolean"
+              }
+            }
           }
         }
       }
