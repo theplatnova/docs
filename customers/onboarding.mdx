@@ -17,7 +17,7 @@ curl -X POST https://api.platnova.com/v1/customers \
     "first_name": "John",
     "last_name": "Doe",
     "email": "john.doe@example.com",
-    "phone": "+1234567890",
+    "phone": "+12025550123",
     "date_of_birth": "1990-05-15",
     "country_code": "US"
   }'
@@ -30,20 +30,20 @@ curl -X POST https://api.platnova.com/v1/customers \
 - **First Name** - Customer's first name
 - **Last Name** - Customer's last name
 - **Email** - Valid email address
-- **Phone** - Phone number with country code
+- **Phone** - Phone number with country code. When it starts with the country's dial code, we store the dial code in `dial_code` and the rest in `phone`
 - **Date of Birth** - `YYYY-MM-DD` for age verification
-- **Country Code** - ISO country code (e.g., US, NG, GB)
+- **Country Code** - Two-letter ISO 3166-1 country code (e.g., US, NG, GB). A three-letter code is accepted on create and stored as two letters
 
 ### Optional Information
 
-- **Gender** - Customer gender
+- **Gender** - `male` or `female`
 - **Documents** - Identity documents including tax ID, passed as the `documents` array (see [Create Customer](/api-reference/customers/create)). See [Tax ID document](#tax-id-document) below.
-- **Address** - Billing or residential address
-- **Proof of funds** - Employment and source-of-funds fields (see below)
+- **Address** - Residential address, with an optional proof-of-address file in `address.document`
+- **Proof of funds** - Employment and source-of-funds fields (see below). Send `employment_status` with them: without it, the other fields are not stored
 
 ### Tax ID document
 
-A tax ID is required when creating virtual accounts for a customer. Pass it as an entry in the `documents` array with the `id_type` that matches the customer's country, and the tax ID number in `id_number`.
+A tax ID is required before you create a USD virtual account for a customer (see [USD customers](/customers/kyc#usd-customers)). Pass it as an entry in the `documents` array with the `id_type` that matches the customer's country, and the tax ID number in `id_number`.
 
 The `id_type` varies by country — for example `ssn` for US customers, `nino` for UK customers, and `bvn` for Nigerian customers. Countries not covered by a specific type use `tin` as the default.
 
@@ -75,28 +75,29 @@ See the full reference: **[Proof of funds options](/customers/proof-of-funds-opt
   "status": true,
   "data": {
     "id": "customer_123",
+    "reference": null,
     "first_name": "John",
     "last_name": "Doe",
     "email": "john.doe@example.com",
-    "phone": "+1234567890",
+    "phone": "2025550123",
+    "dial_code": "+1",
     "country_code": "US",
-    "status": "approval_pending",
-    "created_at": "2025-01-30T10:00:00Z"
+    "status": "ACTIVE"
   },
-  "message": "Customer created successfully"
+  "error": [],
+  "message": "operation was successful"
 }
 ```
 
+When you send documents, proof of funds or a proof of address, the response also has `documents_status`:
+
+- `stored`: the files are stored.
+- `processing`: they are still being stored. A card asked for meanwhile waits for them.
+- `failed`: they were not stored, for example because a file is not valid base64 or is over 5 MB. The customer is still created: send the documents again with [Update Customer](/api-reference/customers/update).
+
 ## Customer Status
 
-After creation, customers typically start with "approval_pending" status. This means they're created but may need KYC verification before they can receive services.
-
-### Status Flow
-
-1. **Approval Pending** - Customer created, awaiting verification
-2. **Active** - Customer verified and can receive services
-3. **Locked** - Customer account is locked
-4. **Restricted** - Customer has restrictions on their account
+Customers are created with `status` `ACTIVE`. There is no approval step to wait for. Some products check more before they go ahead; see [KYC & Verification](/customers/kyc).
 
 ## Next Steps After Creation
 

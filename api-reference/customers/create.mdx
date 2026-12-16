@@ -14,19 +14,19 @@ Create a new individual customer profile. This endpoint allows you to onboard cu
 | `email` | Valid email address |
 | `first_name` | Customer first name |
 | `last_name` | Customer last name |
-| `phone` | Phone number |
+| `phone` | Phone number, with the country's dial code. When it starts with the dial code of `country_code`, the response splits it into `dial_code` and `phone` |
 | `date_of_birth` | `YYYY-MM-DD` |
-| `country_code` | ISO country code |
+| `country_code` | Two-letter ISO 3166-1 code, such as `NG`. A three-letter code (`NGA`) is accepted and stored as two letters |
 
 ## Optional fields
 
 | Field | Description |
 | --- | --- |
 | `reference` | Your own id for this customer: 1–64 characters of letters, digits and `_ . : -`, unique within your business. Once set, it works anywhere a customer id is accepted. A reference another of your customers has answers `400` `duplicate_customer_reference` with that customer's `id` |
-| `gender` | Customer gender |
+| `gender` | `male` or `female` (`Male` and `Female` are accepted too) |
 | `documents` | Array of identity documents (recommended; see [Identity documents](#identity-documents)) |
-| `address` | Residential or mailing address: `street`, `city`, `state`, `postal_code`, `country`, optional `document` (base64-encoded proof-of-address file) |
-| `proof_of_funds` | Employment and source-of-funds object (`employment_status`, `occupation`, `primary_purpose`, `source_of_funds`, `expected_monthly_pay`). Allowed **field** values and meanings are in [Proof of funds options](/customers/proof-of-funds-options). |
+| `address` | Residential address: `street`, `city`, `state`, `postal_code`, `country`, optional `document` (base64-encoded proof-of-address file). For USD accounts, `country` must be the country's English name, such as `United States` |
+| `proof_of_funds` | Employment and source-of-funds object (`employment_status`, `occupation`, `primary_purpose`, `source_of_funds`, `expected_monthly_pay`). Allowed **field** values and meanings are in [Proof of funds options](/customers/proof-of-funds-options). Send `employment_status`: without it, the object is not stored |
 
 ## Identity documents
 
@@ -37,13 +37,35 @@ Each entry in the `documents` array uses the same shape:
 - **`front_doc`** — Base64-encoded image of the front
 - **`back_doc`** — Base64-encoded image of the back when applicable
 
-For `passport`, `resident_id`, `drivers_license`, `national_id`, `voters_card`, and `nin`, you need **at most** `front_doc` (base64); `back_doc` is not required for those types.
+What each type needs:
+
+- `passport`, `resident_id`, `drivers_license`, `national_id`, `voters_card` and `nin` require `front_doc`. `back_doc` is optional.
+- `bvn` requires `id_number`.
+- A tax ID type takes the number in `id_number`.
+
+Each `id_type` may appear only once in a request. A document that breaks these rules answers `400`, and nothing is created.
+
+Files are base64, either raw or as a data URI (`data:image/png;base64,...`). Each file can be up to 5 MB once decoded. URLs are not accepted.
+
+`document` and `additional_documents` are older fields. They are ignored when you send `documents`.
+
+### `documents_status`
+
+When the request carries documents, proof of funds or a proof of address, the response has `documents_status`:
+
+| Value | Meaning |
+| --- | --- |
+| `stored` | The files are stored. |
+| `processing` | They are still being stored. A card asked for meanwhile waits for them. |
+| `failed` | They were not stored, for example because a file is not valid base64 or is over 5 MB. The customer is still created: send the documents again with [Update customer](/api-reference/customers/update). |
+
+Check `documents_status` on every create that sends files: a `200` does not mean they were stored.
 
 To change documents or proof-of-funds after creation, use [Update customer](/api-reference/customers/update).
 
 ### Tax ID document
 
-A tax ID document is required when creating virtual accounts for a customer. Submit it as an entry in the `documents` array. The tax ID value is always passed in `id_number`; the `id_type` depends on the customer's country:
+A tax ID document is required before you create a USD virtual account for a customer (see [USD customers](/customers/kyc#usd-customers)). Submit it as an entry in the `documents` array. The tax ID value is always passed in `id_number`; the `id_type` depends on the customer's country:
 
 | Country | Country Code | `id_type` |
 | --- | --- | --- |
@@ -69,9 +91,11 @@ For any country not listed above, use `id_type: "tin"`.
 
 ## Duplicates
 
-One person is one customer of your business. Creating a customer who already exists answers `409` with `data.code` `customer_exists`; nothing new is created, and you carry on with the existing customer:
+One person is one customer of your business, whatever `reference` you send. Creating a customer who already exists answers `409` with `data.code` `customer_exists`; nothing new is created, and you carry on with the existing customer:
 
 - `data.id` is the existing customer's `id`, and `data.reference` their `reference` when they have one.
-- `data.matched_on` says how we know it is the same person: `identity` (the same identity document number, such as a BVN), `email_phone` (the same email and phone number; phone numbers are compared on their last ten digits, so `2348012345678` and `08012345678` are one number), or `email` (no `reference` sent, and a customer with this email exists).
+- `data.matched_on` says how we know it is the same person: `identity` (the same identity document number, such as a BVN) or `email_phone` (the same email and phone number; phone numbers are compared on their last ten digits, so `2348012345678` and `08012345678` are one number).
+
+Without a `reference`, a customer with the same email is also the same customer. That `409` has no `data.matched_on`.
 
 A `reference` already in use answers `400` `duplicate_customer_reference`.

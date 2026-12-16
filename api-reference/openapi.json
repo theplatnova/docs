@@ -73,7 +73,7 @@
         },
         "responses": {
           "200": {
-            "description": "Customer created successfully",
+            "description": "Customer created. Check `documents_status` when you sent documents: a `200` does not mean they were stored.",
             "content": {
               "application/json": {
                 "schema": {
@@ -106,13 +106,30 @@
                           "format": "email"
                         },
                         "phone": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "The number without the dial code when it started with the dial code of `country_code`."
+                        },
+                        "dial_code": {
+                          "type": "string",
+                          "description": "The country's dial code, when it was split off `phone`."
                         },
                         "country_code": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "Two-letter ISO 3166-1 code."
                         },
                         "status": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "Uppercase. Customers are created `ACTIVE`; a customer can later be `RESTRICTED` or `ACCOUNT_CLOSED`. Status does not follow the customer's documents.",
+                          "example": "ACTIVE"
+                        },
+                        "documents_status": {
+                          "type": "string",
+                          "enum": [
+                            "stored",
+                            "processing",
+                            "failed"
+                          ],
+                          "description": "Present when the request sent documents, proof of funds or a proof of address. `stored`: they are stored. `processing`: still being stored; a card asked for meanwhile waits for them. `failed`: they were not stored (for example a file is not valid base64 or is over 5 MB); the customer is still created, so send them again with Update customer."
                         }
                       }
                     },
@@ -134,8 +151,10 @@
                     "last_name": "Doe",
                     "email": "johndoe04@email.com",
                     "phone": "90123456789",
-                    "country_code": "NGA",
-                    "status": "APPROVAL_PENDING"
+                    "dial_code": "+234",
+                    "country_code": "NG",
+                    "status": "ACTIVE",
+                    "documents_status": "stored"
                   },
                   "error": [],
                   "message": "operation was successful"
@@ -144,7 +163,7 @@
             }
           },
           "400": {
-            "description": "Refused: the reference is taken (`duplicate_customer_reference`), or another reason that `message` explains.",
+            "description": "Refused: the reference is taken (`duplicate_customer_reference`), a document breaks the document rules (for example `front_doc is required`, or an `id_type` sent twice), or another reason that `message` explains. Nothing is created.",
             "content": {
               "application/json": {
                 "schema": {
@@ -175,7 +194,9 @@
                   "$ref": "#/components/schemas/ValidationError422"
                 },
                 "example": {
-                  "error": {
+                  "status": "error",
+                  "message": "Validation failed",
+                  "errors": {
                     "first_name": [
                       "This field is required"
                     ],
@@ -191,7 +212,7 @@
             }
           },
           "409": {
-            "description": "Only without a `reference`: a customer with this email already exists in your business. `data.code` is `customer_exists` and `data.id` is the existing customer's `id`: use it rather than creating another. With a `reference`, the reference is the customer and email is not checked.",
+            "description": "This person is already one of your customers, whatever `reference` you send: the same identity document number (`data.matched_on` `identity`), or the same email and phone number (`email_phone`). Without a `reference`, the same email alone is also a match; that answer has no `data.matched_on`. `data.code` is `customer_exists`, `data.id` is the existing customer's `id` and `data.reference` their `reference` when they have one: use that customer rather than creating another.",
             "content": {
               "application/json": {
                 "schema": {
@@ -201,10 +222,11 @@
                   "status": false,
                   "data": {
                     "code": "customer_exists",
-                    "id": "0b7d3c2e-8f4a-4e1b-9c6d-2a5f7e9b1c34"
+                    "id": "0b7d3c2e-8f4a-4e1b-9c6d-2a5f7e9b1c34",
+                    "matched_on": "email_phone"
                   },
                   "error": [],
-                  "message": "A customer with this email already exists."
+                  "message": "A customer with this email and phone number already exists."
                 }
               }
             }
@@ -271,7 +293,7 @@
             "name": "export",
             "in": "query",
             "required": false,
-            "description": "Set to export the matching customers as CSV instead of a page.",
+            "description": "Set to any value to get the matching page as a CSV file instead: `data` is then a base64-encoded string of the CSV.",
             "schema": {
               "type": "string"
             }
@@ -415,138 +437,7 @@
                       "type": "boolean"
                     },
                     "data": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "reference": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "description": "Your own id for the customer; `null` if you set none."
-                        },
-                        "email": {
-                          "type": "string",
-                          "format": "email"
-                        },
-                        "first_name": {
-                          "type": "string"
-                        },
-                        "last_name": {
-                          "type": "string"
-                        },
-                        "country_code": {
-                          "type": "string"
-                        },
-                        "phone": {
-                          "type": "string"
-                        },
-                        "dial_code": {
-                          "type": "string"
-                        },
-                        "created_at": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "updated_at": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "status": {
-                          "type": "string"
-                        },
-                        "meta": {
-                          "type": "object",
-                          "properties": {
-                            "date_of_birth": {
-                              "type": "string"
-                            },
-                            "employment_status": {
-                              "type": "string"
-                            },
-                            "expected_monthly_income": {
-                              "type": "string"
-                            },
-                            "primary_purpose": {
-                              "type": "string"
-                            },
-                            "source_of_funds": {
-                              "type": "string"
-                            },
-                            "most_recent_occupation": {
-                              "type": "string"
-                            },
-                            "document": {
-                              "type": "object",
-                              "properties": {
-                                "docs": {
-                                  "nullable": true
-                                },
-                                "number": {
-                                  "type": "string"
-                                },
-                                "country": {
-                                  "type": "string"
-                                },
-                                "id_type": {
-                                  "type": "string"
-                                },
-                                "valid_until": {
-                                  "type": "string"
-                                },
-                                "provider": {
-                                  "type": "integer"
-                                },
-                                "additional": {
-                                  "nullable": true
-                                },
-                                "gender": {
-                                  "type": "string"
-                                }
-                              }
-                            },
-                            "address": {
-                              "type": "object",
-                              "properties": {
-                                "street": {
-                                  "type": "string"
-                                },
-                                "city": {
-                                  "type": "string"
-                                },
-                                "state": {
-                                  "type": "string"
-                                },
-                                "country": {
-                                  "type": "string"
-                                },
-                                "postal_code": {
-                                  "type": "string"
-                                },
-                                "document": {
-                                  "type": "object",
-                                  "properties": {
-                                    "id_type": {
-                                      "type": "string"
-                                    },
-                                    "issue_country": {
-                                      "type": "string"
-                                    },
-                                    "urls": {
-                                      "nullable": true
-                                    }
-                                  }
-                                }
-                              }
-                            },
-                            "providers": {
-                              "nullable": true
-                            }
-                          }
-                        }
-                      }
+                      "$ref": "#/components/schemas/Customer"
                     },
                     "error": {
                       "type": "array",
@@ -565,40 +456,64 @@
                     "email": "johndoe03@email.com",
                     "first_name": "John",
                     "last_name": "Doe",
-                    "country_code": "NGA",
+                    "country_code": "NG",
                     "phone": "90123456789",
                     "dial_code": "+234",
                     "created_at": "2025-07-22T00:17:49.238398+01:00",
-                    "updated_at": "2025-07-22T00:17:49.713464+01:00",
-                    "status": "APPROVAL_PENDING",
+                    "status": "ACTIVE",
                     "meta": {
-                      "date_of_birth": "",
-                      "employment_status": "employed",
-                      "expected_monthly_income": "0_4999",
-                      "primary_purpose": "payments_to_friends_or_family_abroad",
-                      "source_of_funds": "salary",
-                      "most_recent_occupation": "engineering",
+                      "date_of_birth": "1970-12-28",
+                      "gender": "male",
                       "document": {
-                        "docs": null,
-                        "number": "",
-                        "country": "",
-                        "id_type": "",
-                        "valid_until": "",
+                        "country": "NG",
                         "provider": 0,
+                        "id_type": "national_id",
+                        "docs": [
+                          {
+                            "id_type": "national_id",
+                            "number": "1096277890",
+                            "issue_country": "NG",
+                            "urls": [
+                              {
+                                "type": "IDENTITY",
+                                "section": "front",
+                                "file_name": "<stored file name>"
+                              }
+                            ]
+                          },
+                          {
+                            "id_type": "proof_of_funds",
+                            "employment_status": "employed",
+                            "occupation": "151252",
+                            "primary_purpose": "payments_to_friends_or_family_abroad",
+                            "source_of_funds": "salary",
+                            "expected_monthly_pay": "0_4999",
+                            "urls": null
+                          },
+                          {
+                            "id_type": "proof_of_address",
+                            "issue_country": "NG",
+                            "urls": [
+                              {
+                                "type": "ADDRESS",
+                                "section": "front",
+                                "file_name": "<stored file name>"
+                              }
+                            ]
+                          }
+                        ],
                         "additional": null,
-                        "gender": ""
+                        "upload": {
+                          "status": "stored",
+                          "started_at": "2025-07-22T00:17:49.238398Z"
+                        }
                       },
                       "address": {
                         "street": "12 Lekki Lane",
                         "city": "Lekki",
                         "state": "Lagos",
                         "country": "Nigeria",
-                        "postal_code": "200123",
-                        "document": {
-                          "id_type": "",
-                          "issue_country": "",
-                          "urls": null
-                        }
+                        "postal_code": "200123"
                       },
                       "providers": null
                     }
@@ -688,7 +603,7 @@
       },
       "patch": {
         "summary": "Update customer",
-        "description": "Partially update a customer. All body fields are optional; include only fields you want to change. Use documents and proof_of_funds for KYC updates.",
+        "description": "Partially update a customer. All body fields are optional; include only fields you want to change. Use documents and proof_of_funds for KYC updates, and nin to verify a Nigerian customer's NIN. Answers the whole customer as stored after the edit.",
         "operationId": "updateCustomer",
         "tags": [
           "Customer"
@@ -723,7 +638,7 @@
         },
         "responses": {
           "200": {
-            "description": "Customer updated successfully",
+            "description": "Customer updated. `data` is the customer as stored now, as Get customer answers it.",
             "content": {
               "application/json": {
                 "schema": {
@@ -733,7 +648,7 @@
                       "type": "boolean"
                     },
                     "data": {
-                      "type": "object"
+                      "$ref": "#/components/schemas/Customer"
                     },
                     "error": {
                       "type": "array",
@@ -781,11 +696,100 @@
             }
           },
           "422": {
-            "description": "Validation error",
+            "description": "Invalid fields (`Validation failed`, listed per field in `errors`), or a refused NIN edit with a `data.code`: `nin_unverified` (the NIN doesn't match the customer's name and date of birth; `data.reason` `details_do_not_match`), `nin_in_use` (the NIN is verified for another of your customers) or `customer_country_locked` (the edit would move a customer holding a naira account or a card away from Nigeria). Nothing is changed.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationError422"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationError422"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                },
+                "examples": {
+                  "validation": {
+                    "summary": "Invalid fields",
+                    "value": {
+                      "status": "error",
+                      "message": "Validation failed",
+                      "errors": {
+                        "nin": [
+                          "Use the customer's 11-digit NIN."
+                        ]
+                      }
+                    }
+                  },
+                  "nin_unverified": {
+                    "summary": "NIN doesn't match",
+                    "value": {
+                      "status": false,
+                      "data": {
+                        "code": "nin_unverified",
+                        "field": "nin",
+                        "reason": "details_do_not_match"
+                      },
+                      "error": [],
+                      "message": "The NIN couldn't be verified. Check the NIN, first_name, last_name and date_of_birth with the customer and send them again. Nothing was changed."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`customer_changed`: another request changed this customer at the same time. Nothing was changed: read the customer and retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "status": false,
+                  "data": {
+                    "code": "customer_changed"
+                  },
+                  "error": [],
+                  "message": "This customer was changed by another request at the same time, so nothing was changed. Read the customer again and retry."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`too_many_nin_attempts`: too many NIN checks that didn't match today. Nothing was changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "status": false,
+                  "data": {
+                    "code": "too_many_nin_attempts",
+                    "field": "nin"
+                  },
+                  "error": [],
+                  "message": "Too many NIN checks that didn't match today, so this one wasn't tried. Confirm the NIN, name and date of birth with the customer and try again tomorrow. Nothing was changed."
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`try_again`: the NIN couldn't be checked just now. Nothing was changed: retry in a minute.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "status": false,
+                  "data": {
+                    "code": "try_again"
+                  },
+                  "error": [],
+                  "message": "We couldn't reach the NIN registry, so the NIN wasn't checked and nothing was changed. Try again in a few minutes."
                 }
               }
             }
@@ -8255,20 +8259,12 @@
       },
       "DocumentInput": {
         "type": "object",
-        "description": "Identity document fields. Supported id_type values: passport, resident_id, drivers_license, national_id, voters_card, nin, bvn. For passport, resident_id, drivers_license, national_id, voters_card, and nin, provide at most front_doc as a base64-encoded image; back_doc is not required. These rules apply to each item in documents, to legacy document and additional_documents on create, and to each item in documents on update.",
+        "description": "One identity document. `passport`, `resident_id`, `drivers_license`, `national_id`, `voters_card` and `nin` require `front_doc`; `back_doc` is optional. `bvn` requires `id_number`. Tax ID types take the number in `id_number`. Each `id_type` may appear once per request. Files are base64 (raw or a data URI), up to 5 MB each once decoded; URLs are not accepted. A document that breaks these rules answers `400`.",
         "properties": {
           "id_type": {
             "type": "string",
-            "enum": [
-              "passport",
-              "resident_id",
-              "drivers_license",
-              "national_id",
-              "voters_card",
-              "nin",
-              "bvn"
-            ],
-            "description": "Identity document type"
+            "description": "`passport`, `resident_id`, `drivers_license`, `national_id`, `voters_card`, `nin`, `bvn`, `tin`, or the tax ID type of the customer's country (such as `ssn`, `nino`, `sin`); see Tax ID document in Create customer.",
+            "example": "passport"
           },
           "id_number": {
             "type": "string",
@@ -8276,17 +8272,17 @@
           },
           "front_doc": {
             "type": "string",
-            "description": "Base64-encoded image of the document front"
+            "description": "Base64-encoded image of the document front (raw base64 or a data URI). Required for photo ID types."
           },
           "back_doc": {
             "type": "string",
-            "description": "Base64-encoded image of the document back (when applicable)"
+            "description": "Base64-encoded image of the document back, when it has one."
           }
         }
       },
       "ProofOfFunds": {
         "type": "object",
-        "description": "Proof-of-funds / source-of-wealth fields. Use allowed field values from Proof of funds options in the Customers guides.",
+        "description": "Proof-of-funds / source-of-wealth fields. Use allowed field values from Proof of funds options in the Customers guides. On create, the object is stored only when `employment_status` is set.",
         "properties": {
           "employment_status": {
             "type": "string",
@@ -8381,11 +8377,12 @@
             "type": "string"
           },
           "country": {
-            "type": "string"
+            "type": "string",
+            "description": "Country of residence. For USD accounts, use the country's English name, such as `United States`."
           },
           "document": {
             "type": "string",
-            "description": "Base64-encoded proof-of-address file (e.g. utility bill or bank statement image)"
+            "description": "Base64-encoded proof-of-address file (e.g. utility bill or bank statement image), raw or as a data URI, up to 5 MB decoded."
           }
         }
       },
@@ -8408,23 +8405,29 @@
           },
           "first_name": {
             "type": "string",
-            "description": "Customer first name"
+            "description": "Customer first name; must contain letters"
           },
           "last_name": {
             "type": "string",
-            "description": "Customer last name"
+            "description": "Customer last name; must contain letters"
           },
           "phone": {
             "type": "string",
-            "description": "Customer phone number"
+            "description": "Phone number with the country's dial code. When it starts with the dial code of the customer's country, it is stored split into `dial_code` and `phone`."
           },
           "gender": {
             "type": "string",
-            "description": "Customer gender"
+            "enum": [
+              "male",
+              "female",
+              "Male",
+              "Female"
+            ],
+            "description": "Stored lowercase."
           },
           "country_code": {
             "type": "string",
-            "description": "ISO country code"
+            "description": "Two-letter ISO 3166-1 code, such as `NG`. Three-letter codes are refused here."
           },
           "documents": {
             "type": "array",
@@ -8435,6 +8438,11 @@
           },
           "proof_of_funds": {
             "$ref": "#/components/schemas/ProofOfFunds"
+          },
+          "nin": {
+            "type": "string",
+            "description": "The customer's 11-digit NIN. It is checked against the NIMC registry for the customer's first name, last name and date of birth as they will be after this edit (a `date_of_birth` is needed); if it doesn't match, nothing in the edit is saved. Only the result is kept, never the number.",
+            "example": "12345678901"
           }
         }
       },
@@ -8469,7 +8477,7 @@
           },
           "phone": {
             "type": "string",
-            "description": "Customer phone number"
+            "description": "Phone number with the country's dial code. When it starts with the dial code of `country_code`, it is stored split into `dial_code` and `phone`."
           },
           "date_of_birth": {
             "type": "string",
@@ -8478,11 +8486,17 @@
           },
           "gender": {
             "type": "string",
-            "description": "Customer gender"
+            "enum": [
+              "male",
+              "female",
+              "Male",
+              "Female"
+            ],
+            "description": "Stored lowercase."
           },
           "country_code": {
             "type": "string",
-            "description": "ISO country code"
+            "description": "Two-letter ISO 3166-1 code, such as `NG`. A three-letter code is accepted and stored as two letters."
           },
           "documents": {
             "type": "array",
@@ -8492,7 +8506,7 @@
             "description": "Identity documents (see DocumentInput). Preferred way to send one or more IDs on create."
           },
           "document": {
-            "description": "Legacy single primary identity document. Same shape and id_type values as each item in documents. Prefer documents when starting new integrations.",
+            "description": "Legacy single identity document. Ignored when `documents` is sent. Prefer documents.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/DocumentInput"
@@ -8504,7 +8518,7 @@
             "items": {
               "$ref": "#/components/schemas/DocumentInput"
             },
-            "description": "Legacy extra identity documents. Same id_type options and front/back rules as documents. The API merges these with documents server-side; prefer a single documents array when possible."
+            "description": "Legacy extra identity documents, used with `document` only when `documents` is not sent. Prefer a single documents array."
           },
           "address": {
             "$ref": "#/components/schemas/CustomerAddress"
@@ -9748,7 +9762,8 @@
             "type": "string"
           },
           "phone": {
-            "type": "string"
+            "type": "string",
+            "description": "The number without `dial_code` when the dial code was split off."
           },
           "dial_code": {
             "type": "string"
@@ -9758,7 +9773,9 @@
             "format": "date-time"
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "description": "Uppercase. Customers are created `ACTIVE`; a customer can later be `RESTRICTED` or `ACCOUNT_CLOSED`. Status does not follow the customer's documents.",
+            "example": "ACTIVE"
           },
           "meta": {
             "type": "object",
@@ -9766,47 +9783,186 @@
               "date_of_birth": {
                 "type": "string"
               },
-              "employment_status": {
-                "type": "string"
-              },
-              "expected_monthly_income": {
-                "type": "string"
-              },
-              "primary_purpose": {
-                "type": "string"
-              },
-              "source_of_funds": {
-                "type": "string"
-              },
-              "most_recent_occupation": {
-                "type": "string"
+              "gender": {
+                "type": "string",
+                "description": "`male`, `female` or empty."
               },
               "document": {
                 "type": "object",
                 "properties": {
-                  "docs": {
-                    "nullable": true
-                  },
-                  "number": {
-                    "type": "string"
-                  },
                   "country": {
                     "type": "string"
                   },
-                  "id_type": {
-                    "type": "string"
-                  },
-                  "valid_until": {
-                    "type": "string"
-                  },
                   "provider": {
-                    "type": "integer"
+                    "type": "integer",
+                    "description": "Always `0` in the API."
                   },
-                  "additional": {
-                    "nullable": true
+                  "id_type": {
+                    "type": "string",
+                    "description": "The first identity document type you sent."
                   },
                   "gender": {
                     "type": "string"
+                  },
+                  "docs": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id_type": {
+                          "type": "string",
+                          "description": "An identity document type, a tax ID type, `proof_of_funds` or `proof_of_address`."
+                        },
+                        "number": {
+                          "type": "string"
+                        },
+                        "issue_country": {
+                          "type": "string"
+                        },
+                        "valid_until": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "employment_status": {
+                          "type": "string",
+                          "description": "`proof_of_funds` only, as are the next four fields."
+                        },
+                        "occupation": {
+                          "type": "string"
+                        },
+                        "primary_purpose": {
+                          "type": "string"
+                        },
+                        "source_of_funds": {
+                          "type": "string"
+                        },
+                        "expected_monthly_pay": {
+                          "type": "string"
+                        },
+                        "urls": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "description": "`IDENTITY` or `ADDRESS`"
+                              },
+                              "section": {
+                                "type": "string",
+                                "description": "`front` or `back`"
+                              },
+                              "file_name": {
+                                "type": "string",
+                                "description": "Where the file is stored. The file itself is not returned."
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "description": "The documents you sent, one entry per `id_type`, including `proof_of_funds` and `proof_of_address`. Stored as declared: not verified."
+                  },
+                  "additional": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id_type": {
+                          "type": "string",
+                          "description": "An identity document type, a tax ID type, `proof_of_funds` or `proof_of_address`."
+                        },
+                        "number": {
+                          "type": "string"
+                        },
+                        "issue_country": {
+                          "type": "string"
+                        },
+                        "valid_until": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "employment_status": {
+                          "type": "string",
+                          "description": "`proof_of_funds` only, as are the next four fields."
+                        },
+                        "occupation": {
+                          "type": "string"
+                        },
+                        "primary_purpose": {
+                          "type": "string"
+                        },
+                        "source_of_funds": {
+                          "type": "string"
+                        },
+                        "expected_monthly_pay": {
+                          "type": "string"
+                        },
+                        "urls": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "description": "`IDENTITY` or `ADDRESS`"
+                              },
+                              "section": {
+                                "type": "string",
+                                "description": "`front` or `back`"
+                              },
+                              "file_name": {
+                                "type": "string",
+                                "description": "Where the file is stored. The file itself is not returned."
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "description": "Older documents, kept from before `docs`."
+                  },
+                  "number": {
+                    "type": "string",
+                    "description": "Older customers only."
+                  },
+                  "valid_until": {
+                    "type": "string",
+                    "description": "Older customers only."
+                  },
+                  "upload": {
+                    "type": "object",
+                    "description": "Where the documents of the last create or update stand. Absent when none were sent.",
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "processing",
+                          "stored",
+                          "failed"
+                        ]
+                      },
+                      "started_at": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    }
                   }
                 }
               },
@@ -9827,20 +9983,6 @@
                   },
                   "postal_code": {
                     "type": "string"
-                  },
-                  "document": {
-                    "type": "object",
-                    "properties": {
-                      "id_type": {
-                        "type": "string"
-                      },
-                      "issue_country": {
-                        "type": "string"
-                      },
-                      "urls": {
-                        "nullable": true
-                      }
-                    }
                   }
                 }
               },
@@ -9855,6 +9997,31 @@
               "null"
             ],
             "description": "Your own id for the customer; `null` if you set none."
+          },
+          "nin": {
+            "type": "object",
+            "description": "The customer's last NIN check, on Get customer and Update customer only. Absent when there is none.",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "unverified"
+                ]
+              },
+              "last4": {
+                "type": "string",
+                "description": "Last four digits of a verified NIN."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why an unverified check failed, such as `details_do_not_match`."
+              },
+              "checked_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
           }
         }
       },

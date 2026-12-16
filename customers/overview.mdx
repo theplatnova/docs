@@ -21,11 +21,11 @@ Manage customer profiles including personal information, contact details, and st
 
 ### KYC Compliance
 
-Collect and manage KYC information including identification documents, addresses, and compliance data. Customer status reflects KYC verification progress.
+Send the identification documents, address and proof of funds you collected. They are stored as you declare them; see [KYC & Verification](/customers/kyc) for what we check.
 
-### Customer Status
+### Status
 
-Track customer status including approval pending, active, locked, and restricted states. Status indicates the customer's current state in your system.
+Every customer has a `status`. See [Customer Status](#customer-status) below.
 
 ## Customer Lifecycle
 
@@ -33,13 +33,9 @@ Track customer status including approval pending, active, locked, and restricted
 
 When you create a customer, you provide basic information including name, email, phone, and country code. Additional KYC information can be provided during creation or updated later.
 
-### KYC Verification
+### Using Customers
 
-Customers go through KYC verification after creation. The verification process includes document verification, address verification, and other compliance checks.
-
-### Customer Activation
-
-Once KYC verification is complete, customers are activated and can receive cards, virtual accounts, and other services. Active customers can use all available features.
+A new customer is `ACTIVE` straight away: there is no approval step. Some products check more before they go ahead, such as a verified NIN for naira accounts or a review by our partner for USD accounts. See [KYC & Verification](/customers/kyc).
 
 ## Customer Information
 
@@ -64,18 +60,18 @@ Every customer view returns `reference` (`null` if none). Your id then works any
 
 Our id is always tried first, then your reference. Only your own business's customers are found.
 
-Your reference is the customer's identity with us: customers with different references are different customers, even with the same email, phone or BVN. Without a reference, email is what tells customers apart.
+One person is one customer of your business. Creating a customer with the same identity document number (such as a BVN), or the same email and phone number, as an existing customer answers `409` `customer_exists`, with or without a `reference`. Without a `reference`, the same email alone is enough. See [Duplicates](/api-reference/customers/create#duplicates).
 
 You can also skip creating the customer up front: [Create Virtual Account](/virtual-accounts/creating-accounts#use-your-own-customer-ids) and [Dynamic Accounts](/virtual-accounts/dynamic-accounts) create a customer from the details in the request, under your id.
 
 ## Customer Status
 
-Customers can have different statuses:
+Status values are uppercase. Every customer is created `ACTIVE`. A customer can later become:
 
-- Approval Pending - Customer is awaiting KYC verification
-- Active - Customer is verified and active
-- Locked - Customer account is locked
-- Restricted - Customer has restrictions on their account
+- `RESTRICTED`: for example after a deposit to one of their accounts is cancelled
+- `ACCOUNT_CLOSED`: their address country is one we can't serve
+
+Status does not follow the customer's documents: sending or changing documents does not change it.
 
 ## Getting Started
 

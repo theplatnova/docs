@@ -3,92 +3,73 @@ title: "KYC & Verification"
 slug: "customers/kyc"
 ---
 
-Know Your Customer (KYC) verification ensures compliance with financial regulations and helps prevent fraud. This guide covers the KYC process and how to manage customer verification.
+You collect your customers' identity details and send them to us. This page explains what we store, what we check, and when.
 
-## What is KYC?
+## Documents are stored as you declare them
 
-KYC (Know Your Customer) is a process that verifies the identity of customers before they can use financial services. It helps ensure compliance with anti-money laundering (AML) regulations and prevents fraud.
+The documents you send on [Create Customer](/api-reference/customers/create) or [Update Customer](/api-reference/customers/update) are stored as you sent them. Sending a document does not start a review, and a customer's `status` does not change because of their documents.
 
-## KYC Requirements
+You are responsible for checking your customers' identity before you send their details. Keep the documents you collected up to date with [Update Customer](/api-reference/customers/update) when they change.
 
-KYC verification typically requires:
+## What we do check
 
-- **Identity Verification** - Government-issued ID (passport, driver's license, national ID)
-- **Address Verification** - Proof of address (utility bill, bank statement)
-- **Biometric Verification** - In some cases, biometric data may be required
+Some products check an identity number before they go ahead:
 
-## Customer Status and KYC
+| When | What is checked |
+| --- | --- |
+| You send `nin` (or a `nin` document) on [Update Customer](/api-reference/customers/update) | The NIN is checked against the NIMC registry for the customer's `first_name`, `last_name` and `date_of_birth`. A NIN that doesn't match refuses the whole edit. See [NIN](/api-reference/customers/update#nin). |
+| A naira account, a card or card funding, when a verified NIN is required | The customer needs a NIN that passed the check above. Without one the request answers `422` `nin_required` or `nin_unverified`. |
+| A naira virtual account | In live, the BVN is verified before the account is opened. See [Create Virtual Account](/virtual-accounts/creating-accounts). |
+| A USD virtual account | Our USD bank partner reviews the customer. See [USD customers](#usd-customers). |
 
-Customer status reflects their KYC verification state:
+## Customer status
 
-- **Approval Pending** - Customer created but KYC not yet verified
-- **Active** - KYC verified, customer can use services
-- **Locked** - KYC verification failed or account locked
-- **Restricted** - Customer has restrictions due to KYC issues
+Every customer is created with `status` `ACTIVE`. Status values are uppercase. A customer can later become:
 
-## Checking Customer Status
+- `RESTRICTED`, for example after a deposit to one of their accounts is cancelled
+- `ACCOUNT_CLOSED`, when their address country is one we can't serve
 
-Monitor customer KYC status:
+Status does not track KYC. Don't wait for a status change after you send documents.
+
+## USD customers
+
+A USD virtual account is opened only after our USD bank partner reviews the customer. The account stays `pending` until then (see [Pending accounts](/virtual-accounts/creating-accounts#pending-accounts)).
+
+Before you ask for one, the customer needs:
+
+- a `passport` or `drivers_license` in `documents`, with `front_doc` (a `national_id` is not accepted here);
+- a proof of address in `address.document`;
+- a full `address`, with `address.country` as the country's English name, such as `United States` (not `US`);
+- a tax ID in `documents` (see [Tax ID document](/api-reference/customers/create#tax-id-document)).
+
+We also pass `proof_of_funds` to the partner, so send it too.
+
+You then receive one of:
+
+- [`customer.approved`](/webhooks/overview#customer-approved): the partner accepted the customer.
+- [`customer.rejected`](/webhooks/overview#customer-rejected): something is missing or wrong. `reason` says what to fix. Fix it with [Update Customer](/api-reference/customers/update), then ask for the account again.
+
+<Warning>
+Our USD bank partner also needs each customer to accept its terms of service, and the API can't record that acceptance for your customers yet. Until it can, a USD account for a new customer is rejected. Talk to us before you plan on USD accounts for your customers.
+</Warning>
+
+## Sandbox
+
+Nothing is sent to an identity registry in the sandbox:
+
+- A NIN of 11 digits passes the check, as long as the customer has a `date_of_birth` and their names contain letters.
+- Documents are stored as in live.
+
+## Checking a customer
+
+Get the customer to see what is on file:
 
 ```bash
 curl -X GET https://api.platnova.com/v1/customers/{customer_id} \
   -H "X-API-KEY: YOUR_API_KEY"
 ```
 
-The response includes the customer's current status and any KYC-related information.
-
-## KYC Verification Process
-
-### Step 1: Customer Creation
-
-Create the customer with basic information:
-
-```bash
-curl -X POST https://api.platnova.com/v1/customers \
-  -H "X-API-KEY: YOUR_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "first_name": "John",
-    "last_name": "Doe",
-    "email": "john.doe@example.com",
-    "phone": "+1234567890",
-    "date_of_birth": "1990-05-15",
-    "country_code": "US"
-  }'
-```
-
-### Step 2: Submit KYC Documents
-
-Include identity documents in the `documents` array on create, add them with [Update customer](/api-reference/customers/update), or submit through your dashboard. Verification may be automatic or manual depending on your configuration.
-
-### Step 3: Verification Complete
-
-Once verified, the customer status changes to "active" and they can receive cards, virtual accounts, and other services.
-
-## KYC Compliance
-
-### Why KYC Matters
-
-- **Regulatory Compliance** - Required by financial regulations
-- **Fraud Prevention** - Helps prevent identity theft and fraud
-- **Risk Management** - Reduces risk of money laundering and other illegal activities
-
-### Best Practices
-
-- Collect all required KYC information during onboarding
-- Verify documents promptly to avoid delays
-- Keep KYC documents secure and confidential
-- Monitor customer status regularly
-- Update KYC information when customer details change
-
-## Handling KYC Failures
-
-If KYC verification fails:
-
-1. Customer status may change to "locked" or "restricted"
-2. Review the reason for failure
-3. Request additional documentation if needed
-4. Resubmit for verification
+The response includes `status`, the stored documents in `meta.document.docs`, and `nin` (the result of the last NIN check) when the customer has one.
 
 ## Next Steps
 
