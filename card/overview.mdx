@@ -113,7 +113,7 @@ A card is issued on the customer's identity. Before anything is charged, Create 
 
 Send the document in the `documents` array when you [create the customer](/api-reference/customers/create#identity-documents), or add it with [Update Customer](/api-reference/customers/update). Missing details answer `400` with a message saying what to add. Documents still being saved answer `409` `customer_documents_processing`: retry the same request, with the same `Idempotency-Key`, after `Retry-After` seconds. Documents that couldn't be saved answer `422` `customer_documents_failed`: send them again with Update Customer.
 
-For a Nigerian customer, when NIN verification is in force, Create Card and Deposit also need a verified NIN, or answer `422` `nin_required` or `nin_unverified`.
+For a Nigerian customer, Create Card and Deposit also need a verified NIN from **23 December 2026, 10:00 WAT** on live (now in the sandbox), or answer `422` `nin_required` or `nin_unverified`. See [NIN verification](/customers/nin-verification).
 
 ## Idempotency
 

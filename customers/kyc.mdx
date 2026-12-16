@@ -17,8 +17,8 @@ Some products check an identity number before they go ahead:
 
 | When | What is checked |
 | --- | --- |
-| You send `nin` (or a `nin` document) on [Update Customer](/api-reference/customers/update) | The NIN is checked against the NIMC registry for the customer's `first_name`, `last_name` and `date_of_birth`. A NIN that doesn't match refuses the whole edit. See [NIN](/api-reference/customers/update#nin). |
-| A naira account, a card or card funding, when a verified NIN is required | The customer needs a NIN that passed the check above. Without one the request answers `422` `nin_required` or `nin_unverified`. |
+| You send `nin` (or a `nin` document) on [Create Customer](/api-reference/customers/create), [Update Customer](/api-reference/customers/update) or an account request | The NIN is checked against the NIMC registry for the customer's `first_name`, `last_name` and `date_of_birth`. A NIN that doesn't match refuses the whole request. See [NIN verification](/customers/nin-verification). |
+| Any account for the customer: NGN or one-time for anyone; another currency, a card or card funding for a Nigerian customer (live from 23 December 2026, 10:00 WAT) | The customer needs a NIN that passed the check above. Without one the request answers `422` `nin_required` or `nin_unverified`. |
 | A naira virtual account | In live, the BVN is verified before the account is opened. See [Create Virtual Account](/virtual-accounts/creating-accounts). |
 | A USD virtual account | Our USD bank partner reviews the customer. See [USD customers](#usd-customers). |
 

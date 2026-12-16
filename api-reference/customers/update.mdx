@@ -16,6 +16,7 @@ All fields are optional:
 | Field | Description |
 | --- | --- |
 | `reference` | Set or change your own id for the customer (1–64 characters of letters, digits and `_ . : -`, unique within your business). A reference another of your customers has answers `400` `duplicate_customer_reference` with that customer's `id` |
+| `nin` | The customer's 11-digit NIN, checked against NIMC with the customer's name and date of birth (see [NIN](#nin)) |
 | `date_of_birth` | `YYYY-MM-DD` |
 | `address` | Same shape as on [create customer](/api-reference/customers/create); `address.document` is a base64 string when provided |
 | `first_name`, `last_name` | Must contain letters |
@@ -47,9 +48,9 @@ Use the **Field** values from the reference tables in your JSON (not free-text l
 
 ## NIN
 
-Send `nin` to add or replace a Nigerian customer's NIN. A `documents` entry with `id_type` `nin` and an 11-digit `id_number` is checked the same way; if you send both, they must be the same number.
+Send `nin` to verify the customer's NIN, or to replace one that's verified. A customer needs a verified NIN before you can open an account for them (see [NIN verification](/customers/nin-verification)). A `documents` entry with `id_type` `nin` and an 11-digit `id_number` is checked the same way; if you send both, they must be the same number.
 
-The NIN is checked against the NIMC registry for the customer's `first_name`, `last_name` and `date_of_birth` as they will be after this edit. The customer needs a `date_of_birth`, on file or in the same request. If the NIN doesn't match, nothing in the edit is saved. Only the result of the check is kept, never the number.
+The NIN is checked against the NIMC registry for the customer's `first_name`, `last_name` and `date_of_birth` as they will be after this edit. The customer needs a `date_of_birth`, on file or in the same request: without it the answer is a field error on `date_of_birth`. If the NIN doesn't match, nothing in the edit is saved. Only the result of the check is kept, never the number.
 
 The response, and [Get Customer](/api-reference/customers/get), then include `nin`:
 
@@ -65,7 +66,9 @@ The response, and [Get Customer](/api-reference/customers/get), then include `ni
 
 `status` is `verified` or `unverified`. An unverified check has a `reason` instead of `last4`.
 
-When we require a verified NIN, creating a naira account, a card or funding a card for a Nigerian customer is refused with `422` `nin_required` (no NIN on file) or `nin_unverified` until the check passes.
+Changing `first_name`, `last_name` or `date_of_birth` later means the NIN no longer counts as verified (`reason` `details_changed`). Send the NIN again with the change.
+
+From **23 December 2026, 10:00 WAT** on live (now in the sandbox), an account for a customer without a verified NIN is refused with `422` `nin_required` or `nin_unverified`: an NGN or one-time account for any customer, and an account in another currency, a card or card funding for a Nigerian customer. See [NIN verification](/customers/nin-verification#refusals) for the refusals and their examples.
 
 ## Errors
 

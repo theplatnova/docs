@@ -12,3 +12,7 @@ Creating a card is asynchronous. The answer has `card_status` `processing` and t
 The customer must be active and have an ID document a card can be issued on. See [ID needed for a card](/card/overview#id-needed-for-a-card). Send an `Idempotency-Key`, so a retry can't create a second card.
 
 Choose the card with `card_type`, an `id` from [List Card Types](/api-reference/cards/types). Leaving `card_type` out keeps today's behaviour: `brand` chooses the card as before. A customer can hold up to `max_active` active virtual cards (3 unless your business has its own limit); past it the answer is `409` `card_limit_reached`. A customer gets one card of the same type or network every 30 days. A type that can't be issued answers `422` `card_type_unavailable`, and one whose issuer isn't taking new cards answers `422` `issuer_paused`. Nothing is charged in any of these cases. See [Card types](/card/overview#card-types).
+
+## NIN
+
+For a Nigerian customer, this needs a NIN verified against NIMC. From **23 December 2026, 10:00 WAT** on live (now in the sandbox), a customer without one is refused with `422` `nin_required` or `nin_unverified` before anything is charged. Existing cards keep working. See [NIN verification](/customers/nin-verification).

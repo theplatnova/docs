@@ -42,10 +42,24 @@ Within your business, one person is one customer. A `customer_id` we don't know 
 | `customer_email` | Yes |
 | `customer_phone` | Yes |
 | `customer_country_code` | Defaults to `NG` for NGN; required otherwise |
-| `customer_date_of_birth` | `YYYY-MM-DD`. Required, **except for NGN when you send `id_number` (BVN)**: the date of birth is then taken from the BVN record |
+| `customer_date_of_birth` | `YYYY-MM-DD`. Required, **except for NGN when you send `id_number` (BVN) and no `nin`**: the date of birth is then taken from the BVN record. With `nin` it is always required, because the NIN is checked against it |
 | `customer_gender` | No. `male` or `female` |
+| `nin` | No, unless the customer has no verified NIN (see [NIN](#nin)). 11 digits |
 
 A missing detail answers `422` listing each missing field.
+
+## NIN
+
+The customer needs a **NIN verified against NIMC** first: for an NGN account whoever the customer is, and for an account in any other currency when the customer is Nigerian. From **23 December 2026, 10:00 WAT** on live (now in the sandbox), a request without one is refused with `422` `nin_required` or `nin_unverified`, before anything is opened or charged. Accounts your customers already hold keep working. See [NIN verification](/customers/nin-verification).
+
+<Info>
+**Rolling out:** the check on accounts in currencies other than NGN, and the `nin` field below, reach live before 23 December 2026.
+</Info>
+
+- **The customer has a verified NIN:** nothing to send.
+- **Otherwise, send `nin`** (11 digits) in this request. The customer needs a date of birth: `customer_date_of_birth` for a new customer; for an existing customer with none on file the answer is a field error on `date_of_birth` (add it with [Update customer](/api-reference/customers/update) first). It's checked with the customer's first name, last name and date of birth: those on file, or the `customer_*` details of a customer this request creates. On a match the NIN is recorded and the account opens in the same call. If it doesn't match, nothing is opened and a customer the request would have created isn't created.
+- A customer whose NIN is already verified can't be given a different one here (a field error on `nin`). Use [Update customer](/api-reference/customers/update) to replace it.
+- A refusal never uses up your `Idempotency-Key`: once the NIN is fixed, retry with the same key.
 
 ## Currency
 
@@ -102,7 +116,11 @@ Add `reference` to name the account by your own reference. A customer holds **on
 | `422` | `invalid_customer_details` | The bank rejected the customer's details (`data.field` when it named one). Fix them before retrying |
 | `422` | `nomba_identity_limit` | You sent `"bank": "nombank"` and Nombank already holds two accounts for this customer's BVN or NIN. Leave `bank` out to open at Paga, or reuse one |
 | `422` | `identity_required` | No BVN or NIN for the customer. Send `id_number` |
-| `422` | `nin_required`, `nin_unverified` | NGN, for a Nigerian customer, when NIN verification is in force: the customer has no verified NIN. Add it with `PATCH /v1/customers/{id}` and `nin` (it is checked against the customer's name and date of birth), then retry. `data.customer_id` names the customer |
+| `422` | `nin_required` | The customer has no verified NIN (see [NIN](#nin)). `data.customer_id`, `data.field` (`nin`), `data.feature` (`naira_account`, or `foreign_account` for another currency). Nothing was opened or charged |
+| `422` | `nin_unverified` | The customer's NIN isn't verified, or the `nin` sent doesn't match. `data.reason` is `details_do_not_match`, `not_checked` or `details_changed` |
+| `422` | `nin_in_use` | The `nin` sent is already verified for another of your customers |
+| `429` | `too_many_nin_attempts` | Too many NIN checks that didn't match today. Nothing was tried |
+| `503` | `try_again` | The NIN couldn't be checked just now. Nothing was opened or charged; retry |
 | `503` | `issuing_unavailable` | Nombank can't be reached or didn't confirm the account, or we couldn't start opening it. No account was given to you; one the bank opened may still be confirmed later. Retry with the same `reference` (`data.retryable` is `true`); contact support if it persists |
 
 See [Creating Accounts](/virtual-accounts/creating-accounts) for the full guide.
