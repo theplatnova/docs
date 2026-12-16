@@ -7321,7 +7321,7 @@
                             "pending",
                             "refunded"
                           ],
-                          "description": "`none`: nothing was on the card. `pending`: the balance is on its way back and a `card.termination_refund` webhook follows when it lands. `refunded`: it was credited in this request."
+                          "description": "`none`: nothing was on the card. `pending`: the balance is on its way back and a `card.termination.refund` webhook follows when it lands. `refunded`: it was credited in this request."
                         }
                       }
                     },

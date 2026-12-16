@@ -47,7 +47,7 @@ curl -X PUT https://api.platnova.com/v1/cards/{card_id}/terminate \
   -H "X-API-KEY: YOUR_API_KEY"
 ```
 
-The card status changes to "cancelled", and you receive the `card.terminated` webhook. If there was a balance, `balance_refund` in the response is `pending` and `card.termination_refund` follows when it lands, usually within a minute. See [Terminate Card](/api-reference/cards/terminate) for the cases where a card cannot be terminated.
+The card status changes to "cancelled", and you receive the `card.terminated` webhook. If there was a balance, `balance_refund` in the response is `pending` and `card.termination.refund` follows when it lands, usually within a minute. See [Terminate Card](/api-reference/cards/terminate) for the cases where a card cannot be terminated.
 
 ## Checking Card Status
 

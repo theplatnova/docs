@@ -29,6 +29,7 @@ Partner endpoints receive webhooks in the **v2 envelope**. Platnova switches an 
 | Header | Value |
 |---|---|
 | `X-Platnova-Signature` | `sha256=` followed by the lowercase hex HMAC-SHA256 of the **raw body**, keyed with your endpoint secret |
+| `X-Platnova-Key-Id` | The first 8 hex characters of SHA-256 of the secret that signed the call (see [Key id](/webhooks/signatures#key-id)) |
 | `X-Platnova-Event-Id` | The envelope's `id` |
 | `X-Webhook-Secret`, `X-Auth-Secret` | Legacy: the plain secret. These are still sent until **2027-01-01**. Do not rely on them. |
 
