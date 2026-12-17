@@ -13,10 +13,6 @@ Generate a single-use NGN account for a customer, for an amount and a lifespan (
 
 The customer needs a **NIN verified against NIMC**, as for a permanent NGN account. From **23 December 2026, 10:00 WAT** on live (now in the sandbox), a request without one is refused with `422` `nin_required` or `nin_unverified` (`data.feature` `one_time_account`), before any account is opened. A verified NIN is needed once per customer, not per order. See [NIN verification](/customers/nin-verification).
 
-<Info>
-**Rolling out:** this check and the `nin` field reach live before 23 December 2026.
-</Info>
-
 - Send `nin` (11 digits) in this request when the customer has no verified NIN. The customer needs a date of birth on file (or `customer_date_of_birth` for a new one); without it the answer is a field error on `date_of_birth`. It's checked with the customer's first name, last name and date of birth (those on file, or the `customer_*` details of a new customer). On a match the account is issued in the same call; if it doesn't match, nothing is issued and a new customer isn't created.
 - A customer whose NIN is already verified can't be given a different one here (a field error on `nin`); use [Update customer](/api-reference/customers/update).
 - A customer id that isn't one of your customers, sent without details, still answers `400` `customer was not found`.
