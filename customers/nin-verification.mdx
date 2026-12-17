@@ -28,10 +28,6 @@ Send the customer's 11-digit NIN with their **first name, last name and date of 
 2. **In the account request.** Send `nin` in [`POST /v1/virtual-accounts/create`](/api-reference/virtual-accounts/create) or [`/dynamic`](/api-reference/virtual-accounts/dynamic). It works for an existing customer and for a customer the request creates from its `customer_*` details.
 3. **On an existing customer.** Send `nin` in [`PATCH /v1/customers/{id}`](/api-reference/customers/update). This is also how you replace a NIN that's already verified.
 
-<Info>
-**Rolling out:** `nin` on customer create and in the account requests (ways 1 and 2), one-time accounts, and accounts in currencies other than NGN reach live before 23 December 2026. The PATCH (way 3) works today.
-</Info>
-
 ```bash
 curl -X PATCH https://api.platnova.com/v1/customers/{customer_id} \
   -H "X-API-KEY: YOUR_API_KEY" \

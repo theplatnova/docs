@@ -52,10 +52,6 @@ A missing detail answers `422` listing each missing field.
 
 The customer needs a **NIN verified against NIMC** first: for an NGN account whoever the customer is, and for an account in any other currency when the customer is Nigerian. From **23 December 2026, 10:00 WAT** on live (now in the sandbox), a request without one is refused with `422` `nin_required` or `nin_unverified`, before anything is opened or charged. Accounts your customers already hold keep working. See [NIN verification](/customers/nin-verification).
 
-<Info>
-**Rolling out:** the check on accounts in currencies other than NGN, and the `nin` field below, reach live before 23 December 2026.
-</Info>
-
 - **The customer has a verified NIN:** nothing to send.
 - **Otherwise, send `nin`** (11 digits) in this request. The customer needs a date of birth: `customer_date_of_birth` for a new customer; for an existing customer with none on file the answer is a field error on `date_of_birth` (add it with [Update customer](/api-reference/customers/update) first). It's checked with the customer's first name, last name and date of birth: those on file, or the `customer_*` details of a customer this request creates. On a match the NIN is recorded and the account opens in the same call. If it doesn't match, nothing is opened and a customer the request would have created isn't created.
 - A customer whose NIN is already verified can't be given a different one here (a field error on `nin`). Use [Update customer](/api-reference/customers/update) to replace it.

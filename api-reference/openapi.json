@@ -10328,7 +10328,7 @@
             "type": "string",
             "pattern": "^[0-9]{11}$",
             "example": "12345678901",
-            "description": "The customer's 11-digit NIN. Checked against NIMC with first_name, last_name and date_of_birth before the customer is created; a refusal creates nothing. A `documents[]` entry with id_type `nin` is checked the same way. Rolling out: reaches live before 23 December 2026."
+            "description": "The customer's 11-digit NIN. Checked against NIMC with first_name, last_name and date_of_birth before the customer is created; a refusal creates nothing. A `documents[]` entry with id_type `nin` is checked the same way."
           }
         }
       },
@@ -10444,7 +10444,7 @@
             "type": "string",
             "pattern": "^[0-9]{11}$",
             "example": "12345678901",
-            "description": "Send when the customer has no verified NIN. Checked against NIMC with the customer's name and date of birth (on file, or the customer_* details of a new customer) before the account is opened; a refusal opens nothing and creates no customer. Can't replace a NIN that's already verified. Rolling out: reaches live before 23 December 2026."
+            "description": "Send when the customer has no verified NIN. Checked against NIMC with the customer's name and date of birth (on file, or the customer_* details of a new customer) before the account is opened; a refusal opens nothing and creates no customer. Can't replace a NIN that's already verified."
           }
         },
         "description": "Name the customer with `customer_id` or `customer_reference` (exactly one is required). The `customer_*` fields are read only when the customer does not exist yet."
@@ -10545,7 +10545,7 @@
             "type": "string",
             "pattern": "^[0-9]{11}$",
             "example": "12345678901",
-            "description": "Send when the customer has no verified NIN. Checked against NIMC with the customer's name and date of birth (on file, or the customer_* details of a new customer) before the account is opened; a refusal opens nothing and creates no customer. Can't replace a NIN that's already verified. Rolling out: reaches live before 23 December 2026."
+            "description": "Send when the customer has no verified NIN. Checked against NIMC with the customer's name and date of birth (on file, or the customer_* details of a new customer) before the account is opened; a refusal opens nothing and creates no customer. Can't replace a NIN that's already verified."
           }
         },
         "description": "Name the customer with `customer_id` or `customer_reference` (exactly one is required). The `customer_*` fields are read only when the customer does not exist yet."
